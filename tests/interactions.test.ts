@@ -116,6 +116,15 @@ suite('交互：鼠标与对齐', () => {
     eq(r.vm.getGroupBounds('g')!.x, 40)
     r.dispose()
   })
+  test('组合右上角快捷按钮单击切换折叠，且不触发拖动', () => {
+    const r = rig()
+    svgFire(r, 'mousedown', evt({ target: el({ 'data-group-switch': 'g' }) }))
+    eq(r.toggles.join(','), 'g')
+    winFire(r, 'mousemove', evt({ clientX: 80, clientY: 40 }))
+    eq(r.host.getOffset().x, 0, '按钮点击不进入画布平移')
+    winFire(r, 'mouseup', evt({ clientX: 80, clientY: 40 }))
+    r.dispose()
+  })
   test('框选改为包围盒相交判定', () => {
     const r = rig()
     svgFire(r, 'mousedown', evt({ shiftKey: true }))

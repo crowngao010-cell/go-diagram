@@ -14,12 +14,14 @@ export const PAGES = [
 ]
 
 const THEME_KEY = 'go-diagram:demo:theme'
+const GRID_KEY = 'go-diagram:demo:grid'
 const icon = (path) => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`
 const ICONS = {
   fullscreen: icon('<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>'),
   plus: icon('<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'),
   minus: icon('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'),
-  reset: icon('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')
+  reset: icon('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
+  grid: icon('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>')
 }
 
 /**
@@ -66,6 +68,8 @@ export function createDemoPage(config) {
           <button data-view="zoomIn" title="放大">${ICONS.plus}</button>
           <button data-view="zoomOut" title="缩小">${ICONS.minus}</button>
           <button data-view="reset" title="恢复（适应画布）">${ICONS.reset}</button>
+          <span class="sep"></span>
+          <button data-view="grid" title="显示 / 隐藏画布网格">${ICONS.grid}</button>
         </div>
         <div class="overview" id="overview">
           <div class="overview-title"><span>Overview 鹰眼</span><button id="overviewToggle" title="收起 / 展开">−</button></div>
@@ -84,6 +88,25 @@ export function createDemoPage(config) {
   let overview = null
   let seq = 0
   let themeName = config.theme ?? 'light'
+  // null 表示尚未手动切换，网格跟随主题 token
+  let gridOverride = null
+  try { const saved = localStorage.getItem(GRID_KEY); if (saved !== null) gridOverride = saved === '1' } catch { /* 隐私模式 */ }
+
+  // ---- 画布背景网格：CSS 背景层，跟随平移 / 缩放，可手动开关并持久化 ----
+  function syncGridButton() {
+    document.querySelector('[data-view="grid"]')?.classList.toggle('active', diagram.grid.enabled)
+  }
+  function setGrid(config, persist = true) {
+    gridOverride = typeof config === 'boolean' ? config : (config.enabled ?? null)
+    diagram.setGrid(config)
+    if (persist && gridOverride !== null) {
+      try { localStorage.setItem(GRID_KEY, gridOverride ? '1' : '0') } catch { /* 隐私模式 */ }
+    }
+    syncGridButton()
+    updateStatus()
+  }
+  if (gridOverride !== null) setGrid({ enabled: gridOverride }, false)
+  else syncGridButton()
 
   // ---- 深浅主题：默认浅色，选择持久化 ----
   const applyTheme = (name, persist = true) => {
@@ -93,6 +116,7 @@ export function createDemoPage(config) {
     document.documentElement.dataset.theme = name === 'light' || name === 'ocean' ? 'light' : 'dark'
     el('themeSelect').value = name
     if (persist) try { localStorage.setItem(THEME_KEY, name) } catch { /* 隐私模式 */ }
+    syncGridButton()
     updateStatus()
   }
   try { themeName = localStorage.getItem(THEME_KEY) || config.theme || 'light' } catch { /* noop */ }
@@ -110,6 +134,7 @@ export function createDemoPage(config) {
       ` · 选中 ${s.nodes.length + s.links.length} · 缩放 ${diagram.view.scale.toFixed(2)}` +
       ` · 绘制 ${r.drawnNodes}/${r.totalNodes} 节点${r.culling ? '（视口裁剪）' : ''}` +
       ` · 历史 ${diagram.historySize} 条 / ${h.bytes}B · 主题 ${diagram.currentTheme}` +
+      ` · 网格 ${diagram.grid.enabled ? '开' : '关'}` +
       (config.hint ? ` · ${config.hint}` : '') + (extra ? ` · ${extra}` : '')
   }
   diagram.viewModel.on('changed', () => updateStatus())
@@ -122,6 +147,7 @@ export function createDemoPage(config) {
     if (action === 'zoomIn') diagram.zoomBy(1.2)
     else if (action === 'zoomOut') diagram.zoomBy(1 / 1.2)
     else if (action === 'reset') diagram.fit()
+    else if (action === 'grid') setGrid(!diagram.grid.enabled)
     else if (action === 'fullscreen') {
       if (document.fullscreenElement) document.exitFullscreen?.()
       else stage.requestFullscreen?.()
@@ -223,7 +249,7 @@ export function createDemoPage(config) {
   }
 
   const api = {
-    diagram, overview, sourceViewer, el, setStatus, updateStatus, loadDefault, applyTheme,
+    diagram, overview, sourceViewer, el, setStatus, updateStatus, loadDefault, applyTheme, setGrid,
     get theme() { return themeName },
     nextId: prefix => `${prefix}-${++seq}`,
     storageKey

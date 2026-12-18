@@ -91,6 +91,15 @@ export function bindInteractions(host: InteractionHost): () => void {
     const tool = tools.active
     if (tool?.onDown?.({ event, host, point: host.point(event), drag })) return
 
+    // 0) 组合右上角快捷按钮：单击展开 / 收起，不进入拖拽状态
+    const switchEl = target?.closest('[data-group-switch]')
+    if (switchEl && event.button === 0) {
+      const id = switchEl.getAttribute('data-group-switch')
+      if (id) host.toggleGroup?.(id)
+      event.preventDefault()
+      return
+    }
+
     // 1) 锚点：从选中节点拉出连线
     const anchor = target?.closest('[data-anchor-id]')
     if (anchor && event.button === 0) {

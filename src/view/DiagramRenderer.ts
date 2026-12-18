@@ -9,6 +9,8 @@ import { Rect, LabelPainter } from './linkRenderer'
 import { applyAnimation } from './styling'
 import { ContentActionEvent } from './contentRenderer'
 import { renderers } from './registry'
+import { renderGroupSwitch } from './groupRenderer'
+import { applyGridTo, GridConfig, ResolvedGrid, resolveGrid } from './grid'
 
 export type Marquee = { start: Point; current: Point }
 export type PreviewLink = { from: Point; to: Point }
@@ -100,6 +102,8 @@ export class DiagramRenderer {
     private groupVisuals = new Map<string, { el: SVGGElement; signature: string }>()
     private orderKeys = new Map<Layer, string>()
     private defsSignature = ''
+    /** 实例级网格覆盖；空对象表示完全跟随主题 token */
+    private gridOverride: GridConfig = {}
     private stats: RenderStats = {
       incremental: false, culling: false, totalNodes: 0, totalLinks: 0,
       drawnNodes: 0, drawnLinks: 0, reusedNodes: 0, createdNodes: 0,
@@ -113,6 +117,16 @@ export class DiagramRenderer {
     get renderStats(): RenderStats { return { ...this.stats } }
     get isIncremental(): boolean { return this.incremental }
 
+    /** 覆盖画布背景网格配置；传布尔值等价于只改 enabled。 */
+    setGrid(config: GridConfig | boolean) {
+        this.gridOverride = typeof config === 'boolean' ? { enabled: config } : { ...config }
+        // pattern 定义在 defs 中，配置变化必须让下一帧重建 defs
+        this.defsSignature = ''
+    }
+
+    /** 当前实际生效的网格参数（已合并主题 token）。 */
+    get grid(): ResolvedGrid { return resolveGrid(this.gridOverride) }
+
     /** 取消全部进行中的节点位置过渡，让交互立即跟手。 */
     cancelTransitions() {
         for (const animation of this.transitions) {
@@ -121,11 +135,15 @@ export class DiagramRenderer {
         this.transitions.clear()
     }
 
-    /** 折叠卡片复用组合的展开 / 拖动能力：双击展开、拖动时平移整组。 */
-    private markCollapsedNode(el: SVGGElement, id: string, collapsed: Set<string>) {
+    /** 折叠卡片复用组合的展开 / 拖动能力：双击展开、拖动时平移整组，右上角另有单击快捷按钮。 */
+    private markCollapsedNode(el: SVGGElement, id: string, collapsed: Set<string>, width: number, scale: number) {
+        // 增量渲染会复用节点 DOM，先清掉旧角标保证幂等
+        el.querySelectorAll('[data-group-switch]').forEach(old => old.remove())
         if (!collapsed.has(id)) return
         el.setAttribute('data-group-toggle', id)
         el.setAttribute('data-group-handle', id)
+        renderGroupSwitch(el, { id, x: width, y: 0, scale, size: 18, expanded: false,
+            color: getTheme().group.stroke })
     }
 
     render(offset: Point, scale: number, overlay?: RenderOverlay, options: RenderOptions = {}) {
@@ -134,6 +152,8 @@ export class DiagramRenderer {
         // 先取消上一帧残留的过渡，避免全量重建后旧动画对象滞留
         this.cancelTransitions()
         themes.applyTo(this.svg)
+        // 背景网格画在 SVG 根的 CSS 背景层，必须在主题简写 background 之后设置
+        applyGridTo(this.svg, offset, scale, this.gridOverride)
 
         const graph = this.vm.getVisibleGraph()
         const culling = this.incremental && options.cull !== false
@@ -197,7 +217,7 @@ export class DiagramRenderer {
 
         for (const group of ctx.visibleGroups) {
             const bounds = this.vm.getGroupBounds(group.id)
-            if (bounds) renderers.group(root, group, bounds)
+            if (bounds) renderers.group(root, group, bounds, scale)
         }
         const drawLabels: LabelPainter[] = []
         for (const link of ctx.drawnLinks) {
@@ -213,7 +233,7 @@ export class DiagramRenderer {
             const isSelected = this.vm.selectedNodes.has(node.id)
             const prev = this.visuals.get(node.id)
             const group = renderers.node(root, node, isSelected, this.epoch, { onAction: ctx.onAction })
-            this.markCollapsedNode(group, node.id, ctx.collapsedIds)
+            this.markCollapsedNode(group, node.id, ctx.collapsedIds, node.width ?? DEFAULT_W, scale)
             seen.add(node.id)
             const enterName = ctx.entering?.get(node.id)
             if (enterName) this.applyOneShot(group, enterName, node.animationSpeed)
@@ -241,7 +261,8 @@ export class DiagramRenderer {
         layers.root.setAttribute('transform', `translate(${offset.x} ${offset.y}) scale(${scale})`)
 
         // defs 仅在主题 / 图标 symbol / 节点定义变化时重建
-        const defSignature = `${ctx.theme}|${icons.getSymbols().length}|${renderers.active.name}|` +
+        const grid = this.grid
+        const defSignature = `${ctx.theme}|${grid.enabled}:${grid.size}:${grid.color}|${icons.getSymbols().length}|${renderers.active.name}|` +
           ctx.graphNodes.map(n => `${n.id}:${n.shape ?? ''}:${n.width ?? ''}:${n.height ?? ''}:${n.gradient?.join(',') ?? ''}`).join(';')
         if (defSignature !== this.defsSignature) {
             this.buildDefsInto(layers.defs, ctx.graphNodes)
@@ -255,13 +276,14 @@ export class DiagramRenderer {
         let groupsDirty = false
         for (const group of ctx.visibleGroups) {
             const bounds = this.vm.getGroupBounds(group.id)!
-            const signature = `${ctx.theme}|${JSON.stringify(group)}|${JSON.stringify(bounds)}`
+            // scale 进入签名：右上角快捷按钮用反向缩放保持屏幕尺寸，缩放时必须重绘
+            const signature = `${ctx.theme}|${scale}|${JSON.stringify(group)}|${JSON.stringify(bounds)}`
             const cached = this.groupVisuals.get(group.id)
             if (cached && cached.signature === signature) {
                 groupEls.push(cached.el)
             } else {
                 const holder = svgElement('g') as SVGGElement
-                renderers.group(holder, group, bounds)
+                renderers.group(holder, group, bounds, scale)
                 const el = (holder.firstChild as SVGGElement) ?? holder
                 ;(el as any).__gdKey = group.id
                 this.groupVisuals.set(group.id, { el, signature })
@@ -347,7 +369,7 @@ export class DiagramRenderer {
                 this.stats.createdNodes++
                 nodesDirty = true
             }
-            this.markCollapsedNode(group, node.id, ctx.collapsedIds)
+            this.markCollapsedNode(group, node.id, ctx.collapsedIds, node.width ?? DEFAULT_W, scale)
             this.visuals.set(node.id, { group, x: node.x, y: node.y, signature })
             nodeEls.push(group)
             seen.add(node.id)
@@ -436,17 +458,18 @@ export class DiagramRenderer {
         marker.appendChild(svgElement('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: theme.link.arrowFill }))
         defs.appendChild(marker)
 
-        if (theme.canvas.grid) {
-            const pattern = svgElement('pattern', {
-                id: 'go-diagram-grid', width: String(theme.canvas.gridSize ?? 20), height: String(theme.canvas.gridSize ?? 20),
-                patternUnits: 'userSpaceOnUse'
-            })
-            pattern.appendChild(svgElement('path', {
-                d: `M ${theme.canvas.gridSize ?? 20} 0 L 0 0 0 ${theme.canvas.gridSize ?? 20}`,
-                fill: 'none', stroke: theme.canvas.gridColor ?? 'transparent', 'stroke-width': '1'
-            }))
-            defs.appendChild(pattern)
-        }
+        // 网格 pattern 常驻 defs：导出 SVG 的 data-export-grid 图层通过 url(#go-diagram-grid) 引用，
+        // 其尺寸 / 颜色与画布 CSS 网格取自同一份解析配置，保证两者一致。
+        const grid = this.grid
+        const pattern = svgElement('pattern', {
+            id: 'go-diagram-grid', width: String(grid.size), height: String(grid.size),
+            patternUnits: 'userSpaceOnUse'
+        })
+        pattern.appendChild(svgElement('path', {
+            d: `M ${grid.size} 0 L 0 0 0 ${grid.size}`,
+            fill: 'none', stroke: grid.color, 'stroke-width': '1'
+        }))
+        defs.appendChild(pattern)
         renderIconDefs(defs, icons)
         for (const node of nodes) renderers.nodeDefs(defs, node)
     }

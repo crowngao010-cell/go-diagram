@@ -9,6 +9,7 @@ import { Layout, LayoutOptions, layouts } from '../layout/Layout'
 import { themes, setTheme as activateTheme } from '../theme/Theme'
 import { routers } from '../route/Route'
 import { renderers, tools, Tool } from '../view/registry'
+import { GridConfig, ResolvedGrid } from '../view/grid'
 import { alignNodes, AlignmentConfig, DEFAULT_ALIGNMENT, AlignMode, distributeNodes, NodeBox } from './alignment'
 import {
   ExportOptions, exportPNG, exportPDF, exportSVG, download as downloadBlob
@@ -363,6 +364,14 @@ export class Diagram {
     /** 开关视口裁剪（增量渲染下生效）。 */
     setCulling(enabled: boolean) { this.culling = enabled; this.render() }
 
+    /**
+     * 开关 / 配置画布背景网格。默认跟随主题 canvas.grid / gridSize / gridColor；
+     * 一旦显式设置便作为实例覆盖，直到再次调用 setGrid({}) 才会回到跟随主题。
+     * 传布尔值等价于只改 enabled。
+     */
+    setGrid(config: GridConfig | boolean) { this.renderer.setGrid(config); this.render() }
+    get grid(): ResolvedGrid { return this.renderer.grid }
+
     /** 配置网格吸附与参考线。 */
     setAlignment(config: Partial<AlignmentConfig>) { this.alignmentConfig = { ...this.alignmentConfig, ...config } }
     get alignment(): AlignmentConfig { return { ...this.alignmentConfig } }
@@ -582,17 +591,20 @@ export class Diagram {
 
     /** 当前画布的静态 SVG 字符串；可选背景、网格与 XML 声明。 */
     toSVG(options?: ExportOptions): string {
-        return exportSVG({ toSVG: () => new XMLSerializer().serializeToString(this.svg) }, options)
+        return exportSVG({ toSVG: () => new XMLSerializer().serializeToString(this.svg) },
+            { grid: this.grid.enabled, ...options })
     }
 
     /** 导出 PNG dataURL（经 canvas 光栅化）。 */
     exportPNG(options?: ExportOptions): Promise<string> {
-        return exportPNG({ toSVG: () => new XMLSerializer().serializeToString(this.svg) }, options)
+        return exportPNG({ toSVG: () => new XMLSerializer().serializeToString(this.svg) },
+            { grid: this.grid.enabled, ...options })
     }
 
     /** 导出单页 PDF 字节（JPEG 图像 XObject，无第三方依赖）。 */
     exportPDF(options?: ExportOptions) {
-        return exportPDF({ toSVG: () => new XMLSerializer().serializeToString(this.svg) }, options)
+        return exportPDF({ toSVG: () => new XMLSerializer().serializeToString(this.svg) },
+            { grid: this.grid.enabled, ...options })
     }
 
     downloadSVG(filename = 'go-diagram.svg', options?: ExportOptions) {

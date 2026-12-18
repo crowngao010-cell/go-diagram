@@ -16,7 +16,7 @@ export type LinkRendererFn = (
   root: SVGGElement, link: LinkData, from: NodeData, to: NodeData,
   fromCenter: Point, toCenter: Point, epoch: number, selected?: boolean, obstacles?: Rect[]
 ) => LabelPainter | undefined
-export type GroupRendererFn = (root: SVGGElement, group: GroupData, bounds: Bounds) => void
+export type GroupRendererFn = (root: SVGGElement, group: GroupData, bounds: Bounds, scale?: number) => void
 
 /** 一组可替换的渲染器；业务可注册完整集合或只覆盖某一种。 */
 export type RendererDef = {

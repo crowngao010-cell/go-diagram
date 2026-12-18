@@ -5,7 +5,7 @@ const FONT = 'Arial, "Microsoft YaHei", sans-serif'
 /** 亮色主题：与 v0.4 之前的硬编码配色完全一致，保证默认行为不变。 */
 export const lightTheme: Theme = {
   name: 'light', label: '亮色', description: '默认亮色主题', builtin: true,
-  canvas: { background: '#f8fafc', grid: false, gridColor: '#e2e8f0', gridSize: 20, cursor: 'grab' },
+  canvas: { background: '#f8fafc', grid: true, gridColor: '#e2e8f0', gridSize: 20, cursor: 'grab' },
   node: {
     fill: '#2563eb', stroke: '#1e3a8a', strokeWidth: 1,
     textColor: 'white', fontFamily: FONT, fontSize: 14,

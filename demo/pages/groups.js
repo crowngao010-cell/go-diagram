@@ -35,7 +35,7 @@ const toolbar = `
 
 createDemoPage({
   page: 'groups', title: '组合展开 / 收起', layout: 'layered', layoutOptions: { spacing: 40 },
-  hint: '双击组合标题或折叠卡片、右键菜单可展开 / 收起；收起后组合缩为紧凑卡片并居中，展开恢复原外框与成员；拖虚线外框或折叠卡片可整组移动，组内节点不越界',
+  hint: '点组合右上角 − / + 快捷按钮（或双击标题 / 折叠卡片、右键菜单）可展开 / 收起；收起后缩为紧凑卡片并居中，展开恢复原外框与成员；拖虚线外框或折叠卡片可整组移动，组内节点不越界',
   data: snapshot, toolbar, init: initIcons,
   onReady(api) {
     const { diagram, el, setStatus } = api

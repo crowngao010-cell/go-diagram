@@ -78,6 +78,34 @@ const groupPass = gs.folded.width < gs.before.width / 2 && gs.folded.height <= 4
   gs.after.width === gs.before.width && gs.after.height === gs.before.height && gs.nodes === 10
 console.log(groupPass ? 'PASS' : 'FAIL', '组合折叠尺寸与展开恢复', JSON.stringify(gs))
 
+// ---- 组合右上角快捷按钮：屏幕尺寸恒定、单击展开 / 收起 ----
+await send('Page.navigate', { url: 'http://127.0.0.1:5173/pages/groups.html' })
+await new Promise(r => setTimeout(r, 2200))
+const switchRes = await send('Runtime.evaluate', {
+  expression: `(()=>{
+    const d = window.__gdDiagram
+    const buttons = () => [...document.querySelectorAll('#diagram [data-group-switch]')]
+    const glyph = g => buttons().find(b => b.querySelector('text')?.textContent === g)
+    const snap = () => ({ collapsed: d.groups.find(g => g.id === 'dev').collapsed,
+      minus: buttons().filter(b => b.querySelector('text')?.textContent === '−').length,
+      plus: buttons().filter(b => b.querySelector('text')?.textContent === '+').length,
+      size: Math.round(glyph('−')?.querySelector('rect')?.getBoundingClientRect().width ?? 0) })
+    const click = g => { const b = glyph(g); b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 })) }
+    const before = snap()
+    const boundsBefore = JSON.stringify(d.viewModel.getGroupBounds('dev'))
+    click('−'); const folded = snap()
+    click('+'); const restored = snap()
+    d.zoomBy(1.5); const zoomed = snap()
+    return JSON.stringify({ before, folded, restored, zoomed, boundsBefore,
+      boundsAfter: JSON.stringify(d.viewModel.getGroupBounds('dev')), errors: window.__gdErrors || [] })
+  })()`, returnByValue: true })
+const sw = JSON.parse(switchRes.result.result.value)
+const switchPass = sw.before.minus === 2 && sw.before.size === 20 && !sw.before.collapsed &&
+  sw.folded.collapsed === true && sw.folded.plus === 1 && sw.folded.minus === 1 &&
+  !sw.restored.collapsed && sw.restored.minus === 2 &&
+  sw.zoomed.size === 20 && sw.boundsBefore === sw.boundsAfter && sw.errors.length === 0
+console.log(switchPass ? 'PASS' : 'FAIL', '组合右上角快捷按钮', JSON.stringify(sw))
+
 // ---- 布局页默认 Tree：首屏、布局切换与「恢复默认」一致 ----
 await send('Page.navigate', { url: 'http://127.0.0.1:5173/pages/layouts.html' })
 await new Promise(r => setTimeout(r, 2200))

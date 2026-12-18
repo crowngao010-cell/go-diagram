@@ -6,7 +6,7 @@ import {
   childGroups, groupDescendants
 } from '../src/model/group'
 import { visibleGraph, collapsedNode, collapsedSize, COLLAPSED_NODE_HEIGHT } from '../src/model/visible'
-import { renderGroup } from '../src/view/groupRenderer'
+import { renderGroup, renderGroupSwitch } from '../src/view/groupRenderer'
 import { themes } from '../src/theme/Theme'
 import type { DiagramData } from '../src/model/types'
 
@@ -126,8 +126,12 @@ suite('组合折叠与渲染', () => {
     ok(!!card, '折叠卡片已绘制')
     eq(card!.attrs['data-group-toggle'], 'g1')
     eq(card!.attrs['data-group-handle'], 'g1')
+    const switchButton = tree().find(e => e.attrs['data-group-switch'] === 'g1')
+    ok(!!switchButton, '折叠卡片右上角也带展开快捷按钮')
+    eq(switchButton!.children.find(c => c.tag === 'text')!.textContent, '+')
     d.setGroupCollapsed('g1', false)
     ok(!tree().some(e => e.dataset.nodeId === 'g1' && e.attrs['data-group-toggle']), '展开后折叠卡片消失')
+    ok(!tree().some(e => e.attrs['data-group-switch'] === 'g1' && e.children.some(c => c.textContent === '+')), '展开后 + 角标消失')
     d.destroy()
   })
   test('visibleGraph 无折叠时复用原数组', () => {
@@ -136,17 +140,43 @@ suite('组合折叠与渲染', () => {
     eq(v.nodes, d.nodes)
     eq(v.links, d.links)
   })
-  test('renderGroup 输出虚线框 / 把手 / 标题', () => {
+  test('renderGroup 输出虚线框 / 把手 / 标题 / 右上角快捷按钮', () => {
     installDOM()
     const d = base()
     const g = new El('g')
-    renderGroup(g as any, d.groups![0], computeGroupBounds(d, d.groups![0]))
+    const bounds = computeGroupBounds(d, d.groups![0])
+    renderGroup(g as any, d.groups![0], bounds)
     const frame = g.children[0]
     eq(frame.dataset.groupId, 'g1')
     eq(frame.children.filter(c => c.attrs['data-group-handle'] === 'g1').length, 2)
     eq(frame.children[0].attrs['stroke-dasharray'], '7 4')
     ok(frame.children.some(c => c.tag === 'text' && c.textContent === '组一'))
     ok(frame.children.some(c => c.attrs['data-group-toggle'] === 'g1'))
+    const button = frame.children.find(c => c.attrs['data-group-switch'] === 'g1')
+    ok(!!button, '右上角快捷按钮存在')
+    eq(button!.children.find(c => c.tag === 'text')!.textContent, '−', '展开态显示收起符号')
+    ok(button!.attrs.transform.includes(`translate(${bounds.x + bounds.width} ${bounds.y})`), '锚定组合右上角')
+    ok(Number(button!.children[0].attrs.x) < 0 && Number(button!.children[0].attrs.y) < 0, '按钮在右上角外侧偏移')
+    eq(button!.children[0].attrs.width, '20', '屏幕像素尺寸恒定')
+    ok(!button!.attrs['data-group-handle'], '快捷按钮不参与整组拖动')
+  })
+  test('快捷按钮用反向缩放抵消画布缩放', () => {
+    installDOM()
+    const d = base()
+    const g = new El('g')
+    renderGroup(g as any, d.groups![0], computeGroupBounds(d, d.groups![0]), 0.4)
+    const button = g.children[0].children.find(c => c.attrs['data-group-switch'] === 'g1')!
+    ok(button.attrs.transform.includes('scale(2.5)'), 'scale(1/0.4) 抵消画布缩放')
+    eq(button.children[0].attrs.width, '20', '按钮仍为 20 屏幕像素')
+  })
+  test('renderGroupSwitch 折叠态显示展开符号', () => {
+    installDOM()
+    const g = new El('g')
+    const button = renderGroupSwitch(g as any, { id: 'g1', x: 10, y: 20, size: 16, expanded: false })
+    eq(button, g.children[0])
+    eq(button.children.find(c => c.tag === 'text')!.textContent, '+')
+    eq(button.children[0].attrs.width, '16')
+    ok((button.children.find(c => c.tag === 'title')!.textContent ?? '').includes('展开'))
   })
   test('主题切换改变组合配色', () => {
     installDOM()
