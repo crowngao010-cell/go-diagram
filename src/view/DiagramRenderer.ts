@@ -1,0 +1,520 @@
+import { DiagramViewModel } from '../core/DiagramViewModel'
+import { Point } from '../model/types'
+import { animations, animationClassName } from '../animation/Animation'
+import { icons } from '../icon/icons'
+import { renderIconDefs } from '../icon/IconLibrary'
+import { getTheme, themes } from '../theme/Theme'
+import { DEFAULT_W, DEFAULT_H, NS, nodeCenter, svgElement } from './geometry'
+import { Rect, LabelPainter } from './linkRenderer'
+import { applyAnimation } from './styling'
+import { ContentActionEvent } from './contentRenderer'
+import { renderers } from './registry'
+
+export type Marquee = { start: Point; current: Point }
+export type PreviewLink = { from: Point; to: Point }
+/** 对齐参考线：axis=x 表示竖线（数值为 x 坐标） */
+export type GuideLine = { axis: 'x' | 'y'; value: number }
+export type RenderOverlay = {
+  marquee?: Marquee
+  previewLink?: PreviewLink
+  guides?: GuideLine[]
+  focusNode?: string
+}
+export type RenderOptions = {
+  /** 节点位置/尺寸过渡时长（毫秒），0 表示不过渡 */
+  transitionMs?: number
+  /** 正在播放入场动画的节点 id -> 动画名 */
+  entering?: Map<string, string>
+  /** 正在播放出场动画的节点 id -> 动画名 */
+  exiting?: Map<string, string>
+  /** 内容项（按钮 / 进度条）交互回调 */
+  onAction?: (event: ContentActionEvent) => void
+  /** 是否启用视口裁剪，默认跟随增量渲染能力 */
+  cull?: boolean
+}
+
+export type RenderStats = {
+  incremental: boolean
+  culling: boolean
+  totalNodes: number
+  totalLinks: number
+  drawnNodes: number
+  drawnLinks: number
+  reusedNodes: number
+  createdNodes: number
+  reusedLinks: number
+  createdLinks: number
+  defsRebuilt: boolean
+  theme: string
+}
+
+type NodeVisual = { group: SVGGElement; x: number; y: number; signature: string }
+type LinkVisual = { group: SVGGElement; signature: string; painter?: LabelPainter }
+type Layer = SVGGElement
+
+/** 增量渲染的 DOM 能力检测：真实浏览器支持，轻量 mock 自动退回全量重建。 */
+function supportsIncremental(svg: SVGSVGElement): boolean {
+  return typeof (svg as any).replaceChildren === 'function'
+    && typeof (svg as any).style?.setProperty === 'function'
+}
+
+/** 世界坐标下的可见区域（含缓冲边距）。 */
+function viewportBounds(offset: Point, scale: number, svg: SVGSVGElement, buffer = 240): Rect {
+  const box = typeof svg.getBoundingClientRect === 'function'
+    ? svg.getBoundingClientRect()
+    : { width: 900, height: 620, left: 0, top: 0 }
+  const margin = buffer / Math.max(0.01, scale)
+  return {
+    x: -offset.x / scale - margin,
+    y: -offset.y / scale - margin,
+    width: box.width / scale + margin * 2,
+    height: box.height / scale + margin * 2
+  }
+}
+
+function overlaps(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+}
+
+function boxOf(node: { x: number; y: number; width?: number; height?: number }): Rect {
+  return { x: node.x, y: node.y, width: node.width ?? DEFAULT_W, height: node.height ?? DEFAULT_H }
+}
+
+export class DiagramRenderer {
+    private epoch = typeof performance !== 'undefined' ? performance.now() : Date.now()
+    private visuals = new Map<string, NodeVisual>()
+    /** 进行中的位置过渡动画，重绘或拖拽时必须取消，否则会拖拽滞后 */
+    private transitions = new Set<Animation>()
+    private incremental: boolean
+    private defs?: SVGDefsElement
+    private layers?: {
+      defs: SVGDefsElement
+      root: Layer
+      groups: Layer
+      links: Layer
+      nodes: Layer
+      labels: Layer
+      overlay: Layer
+    }
+    private linkVisuals = new Map<string, LinkVisual>()
+    private groupVisuals = new Map<string, { el: SVGGElement; signature: string }>()
+    private orderKeys = new Map<Layer, string>()
+    private defsSignature = ''
+    private stats: RenderStats = {
+      incremental: false, culling: false, totalNodes: 0, totalLinks: 0,
+      drawnNodes: 0, drawnLinks: 0, reusedNodes: 0, createdNodes: 0,
+      reusedLinks: 0, createdLinks: 0, defsRebuilt: false, theme: 'light'
+    }
+
+    constructor(private svg: SVGSVGElement, private vm: DiagramViewModel) {
+      this.incremental = supportsIncremental(svg)
+    }
+
+    get renderStats(): RenderStats { return { ...this.stats } }
+    get isIncremental(): boolean { return this.incremental }
+
+    /** 取消全部进行中的节点位置过渡，让交互立即跟手。 */
+    cancelTransitions() {
+        for (const animation of this.transitions) {
+            try { animation.cancel() } catch { /* 动画可能已自行结束 */ }
+        }
+        this.transitions.clear()
+    }
+
+    render(offset: Point, scale: number, overlay?: RenderOverlay, options: RenderOptions = {}) {
+        const { transitionMs = 0, entering, exiting, onAction } = options
+        const theme = getTheme()
+        // 先取消上一帧残留的过渡，避免全量重建后旧动画对象滞留
+        this.cancelTransitions()
+        themes.applyTo(this.svg)
+
+        const graph = this.vm.getVisibleGraph()
+        const culling = this.incremental && options.cull !== false
+        const viewport = culling ? viewportBounds(offset, scale, this.svg) : undefined
+        const visibleNode = (node: { x: number; y: number; width?: number; height?: number }) =>
+          !viewport || overlaps(boxOf(node), viewport)
+
+        const nodes = new Map(graph.nodes.map(node => [node.id, node]))
+        const centers = new Map(graph.nodes.map(node => [node.id, nodeCenter(node)]))
+        const obstacles: Rect[] = graph.nodes.map(boxOf)
+
+        const drawnNodes = graph.nodes.filter(visibleNode)
+        const drawnNodeIds = new Set(drawnNodes.map(node => node.id))
+        const drawnLinks = graph.links.filter(link => {
+          const from = nodes.get(link.from)
+          const to = nodes.get(link.to)
+          if (!from || !to) return false
+          if (!viewport || drawnNodeIds.has(link.from) || drawnNodeIds.has(link.to)) return true
+          // 两端都在视口外时，用连线包围盒判断是否穿过视口
+          const a = nodeCenter(from), b = nodeCenter(to)
+          return overlaps({
+            x: Math.min(a.x, b.x), y: Math.min(a.y, b.y),
+            width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y)
+          }, viewport)
+        })
+
+        const visibleGroups = this.vm.groups.filter(group => {
+          if (group.collapsed) return false
+          const bounds = this.vm.getGroupBounds(group.id)
+          return !!bounds && (!viewport || overlaps(bounds, viewport))
+        })
+
+        this.stats = {
+          incremental: this.incremental, culling,
+          totalNodes: graph.nodes.length, totalLinks: graph.links.length,
+          drawnNodes: drawnNodes.length, drawnLinks: drawnLinks.length,
+          reusedNodes: 0, createdNodes: 0, reusedLinks: 0, createdLinks: 0,
+          defsRebuilt: false, theme: theme.name
+        }
+
+        if (!this.incremental) {
+          this.renderFull(offset, scale, overlay, options, {
+            theme: theme.name, graphNodes: graph.nodes, drawnNodes, drawnLinks, nodes,
+            centers, obstacles, visibleGroups, entering, exiting, onAction, transitionMs
+          })
+          return
+        }
+        this.renderIncremental(offset, scale, overlay, options, {
+          theme: theme.name, graphNodes: graph.nodes, drawnNodes, drawnLinks, nodes,
+          centers, obstacles, visibleGroups, entering, exiting, onAction, transitionMs
+        })
+    }
+
+    /** 传统全量重建路径（DOM mock / 不支持增量 API 的环境），结构与 v0.4 完全一致。 */
+    private renderFull(offset: Point, scale: number, overlay: RenderOverlay | undefined, options: RenderOptions, ctx: RenderContext) {
+        this.svg.innerHTML = ''
+        const defs = this.buildDefs(ctx.graphNodes)
+        this.svg.appendChild(defs)
+        const root = svgElement('g', { transform: `translate(${offset.x} ${offset.y}) scale(${scale})` }) as SVGGElement
+
+        for (const group of ctx.visibleGroups) {
+            const bounds = this.vm.getGroupBounds(group.id)
+            if (bounds) renderers.group(root, group, bounds)
+        }
+        const drawLabels: LabelPainter[] = []
+        for (const link of ctx.drawnLinks) {
+            const from = ctx.nodes.get(link.from), to = ctx.nodes.get(link.to)
+            if (!from || !to) continue
+            const painter = renderers.link(root, link, from, to,
+                ctx.centers.get(link.from)!, ctx.centers.get(link.to)!, this.epoch,
+                this.vm.selectedLinks.has(link.id), ctx.obstacles)
+            if (painter) drawLabels.push(painter)
+        }
+        const seen = new Set<string>()
+        for (const node of ctx.drawnNodes) {
+            const isSelected = this.vm.selectedNodes.has(node.id)
+            const prev = this.visuals.get(node.id)
+            const group = renderers.node(root, node, isSelected, this.epoch, { onAction: ctx.onAction })
+            seen.add(node.id)
+            const enterName = ctx.entering?.get(node.id)
+            if (enterName) this.applyOneShot(group, enterName, node.animationSpeed)
+            const exitName = ctx.exiting?.get(node.id)
+            if (exitName) this.applyOneShot(group, exitName, node.animationSpeed)
+            if (ctx.transitionMs > 0 && prev && !enterName && (prev.x !== node.x || prev.y !== node.y)) {
+                this.transition(group, prev, node, ctx.transitionMs)
+            }
+            this.visuals.set(node.id, { group, x: node.x, y: node.y, signature: '' })
+        }
+        for (const id of this.visuals.keys()) if (!seen.has(id)) this.visuals.delete(id)
+        const placedLabels: Rect[] = []
+        for (const draw of drawLabels) draw(placedLabels)
+        this.renderOverlay(root, overlay)
+        this.svg.appendChild(root)
+        this.stats.defsRebuilt = true
+    }
+
+    /**
+     * 增量路径：图层与 defs 常驻，按 id + 签名 diff 复用 DOM，
+     * 只重建发生变化的节点 / 关联连线 / 组合外框，动画相位与选中态不丢。
+     */
+    private renderIncremental(offset: Point, scale: number, overlay: RenderOverlay | undefined, options: RenderOptions, ctx: RenderContext) {
+        const layers = this.ensureLayers()
+        layers.root.setAttribute('transform', `translate(${offset.x} ${offset.y}) scale(${scale})`)
+
+        // defs 仅在主题 / 图标 symbol / 节点定义变化时重建
+        const defSignature = `${ctx.theme}|${icons.getSymbols().length}|${renderers.active.name}|` +
+          ctx.graphNodes.map(n => `${n.id}:${n.shape ?? ''}:${n.width ?? ''}:${n.height ?? ''}:${n.gradient?.join(',') ?? ''}`).join(';')
+        if (defSignature !== this.defsSignature) {
+            this.buildDefsInto(layers.defs, ctx.graphNodes)
+            this.defsSignature = defSignature
+            this.stats.defsRebuilt = true
+        }
+
+        // 组合外框层
+        const groupEls: SVGGElement[] = []
+        const seenGroups = new Set<string>()
+        let groupsDirty = false
+        for (const group of ctx.visibleGroups) {
+            const bounds = this.vm.getGroupBounds(group.id)!
+            const signature = `${ctx.theme}|${JSON.stringify(group)}|${JSON.stringify(bounds)}`
+            const cached = this.groupVisuals.get(group.id)
+            if (cached && cached.signature === signature) {
+                groupEls.push(cached.el)
+            } else {
+                const holder = svgElement('g') as SVGGElement
+                renderers.group(holder, group, bounds)
+                const el = (holder.firstChild as SVGGElement) ?? holder
+                ;(el as any).__gdKey = group.id
+                this.groupVisuals.set(group.id, { el, signature })
+                if (cached) cached.el.remove()
+                groupEls.push(el)
+                groupsDirty = true
+            }
+            seenGroups.add(group.id)
+        }
+        for (const [id, cached] of this.groupVisuals) {
+            if (!seenGroups.has(id)) { cached.el.remove(); this.groupVisuals.delete(id); groupsDirty = true }
+        }
+        this.syncLayer(layers.groups, groupEls, groupsDirty)
+
+        // 连线层（标签绘制函数缓存，稍后在标签层统一执行）
+        const linkEls: SVGGElement[] = []
+        const painters: LabelPainter[] = []
+        const seenLinks = new Set<string>()
+        let linksDirty = false
+        for (const link of ctx.drawnLinks) {
+            const from = ctx.nodes.get(link.from), to = ctx.nodes.get(link.to)
+            if (!from || !to) continue
+            const signature = JSON.stringify({
+                link, from: from.x, fromY: from.y, fromW: from.width, fromH: from.height, fromShape: from.shape,
+                to: to.x, toY: to.y, toW: to.width, toH: to.height, toShape: to.shape,
+                selected: this.vm.selectedLinks.has(link.id), theme: ctx.theme,
+                obstacles: ctx.obstacles.length
+            })
+            const cached = this.linkVisuals.get(link.id)
+            let visual: LinkVisual
+            if (cached && cached.signature === signature) {
+                visual = cached
+                this.stats.reusedLinks++
+            } else {
+                const group = svgElement('g') as SVGGElement
+                ;(group as any).__gdKey = link.id
+                const painter = renderers.link(group, link, from, to,
+                    ctx.centers.get(link.from)!, ctx.centers.get(link.to)!, this.epoch,
+                    this.vm.selectedLinks.has(link.id), ctx.obstacles)
+                visual = { group, signature, ...(painter ? { painter } : {}) }
+                this.linkVisuals.set(link.id, visual)
+                if (cached) cached.group.remove()
+                this.stats.createdLinks++
+                linksDirty = true
+            }
+            linkEls.push(visual.group)
+            if (visual.painter) painters.push(visual.painter)
+            seenLinks.add(link.id)
+        }
+        for (const [id, cached] of this.linkVisuals) {
+            if (!seenLinks.has(id)) { cached.group.remove(); this.linkVisuals.delete(id); linksDirty = true }
+        }
+        this.syncLayer(layers.links, linkEls, linksDirty)
+
+        // 节点层
+        const nodeEls: SVGGElement[] = []
+        const seen = new Set<string>()
+        let nodesDirty = false
+        for (const node of ctx.drawnNodes) {
+            const isSelected = this.vm.selectedNodes.has(node.id)
+            const enterName = ctx.entering?.get(node.id)
+            const exitName = ctx.exiting?.get(node.id)
+            const signature = JSON.stringify({
+                node, selected: isSelected, theme: ctx.theme, renderer: renderers.active.name,
+                enter: enterName ?? '', exit: exitName ?? ''
+            })
+            const prev = this.visuals.get(node.id)
+            let group: SVGGElement
+            const cached = prev
+            if (cached && cached.signature === signature) {
+                group = cached.group
+                this.stats.reusedNodes++
+            } else {
+                const holder = svgElement('g') as SVGGElement
+                group = renderers.node(holder, node, isSelected, this.epoch, { onAction: ctx.onAction })
+                ;(group as any).__gdKey = node.id
+                if (cached) cached.group.remove()
+                if (enterName) this.applyOneShot(group, enterName, node.animationSpeed)
+                if (exitName) this.applyOneShot(group, exitName, node.animationSpeed)
+                if (ctx.transitionMs > 0 && prev && !enterName && (prev.x !== node.x || prev.y !== node.y)) {
+                    this.transition(group, prev, node, ctx.transitionMs)
+                }
+                this.stats.createdNodes++
+                nodesDirty = true
+            }
+            this.visuals.set(node.id, { group, x: node.x, y: node.y, signature })
+            nodeEls.push(group)
+            seen.add(node.id)
+        }
+        for (const [id, cached] of this.visuals) {
+            if (!seen.has(id)) { cached.group.remove(); this.visuals.delete(id); nodesDirty = true }
+        }
+        this.syncLayer(layers.nodes, nodeEls, nodesDirty)
+
+        // 标签层：每帧重新放置（位置依赖节点障碍与其他标签），但 DOM 元素随层清空重建
+        const placedLabels: Rect[] = []
+        layers.labels.replaceChildren()
+        for (const painter of painters) painter(placedLabels, layers.labels)
+
+        // 覆盖层：框选 / 预览线 / 对齐参考线 / 焦点环
+        layers.overlay.replaceChildren()
+        this.renderOverlay(layers.overlay, overlay)
+    }
+
+    /** 保持图层子元素顺序与集合一致；仅在顺序变化时调用 replaceChildren。 */
+    private syncLayer(layer: Layer, elements: SVGGElement[], dirty: boolean) {
+        const ids = elements.map((el, i) => `${i}:${(el as any).__gdKey ?? (el.dataset as any)?.nodeId ?? ''}`).join(',')
+        const orderKey = `${elements.length}|${ids}`
+        if (dirty || this.orderKeys.get(layer) !== orderKey) {
+            layer.replaceChildren(...elements)
+            this.orderKeys.set(layer, orderKey)
+        }
+    }
+
+    private ensureLayers() {
+        if (this.layers) return this.layers
+        const defs = svgElement('defs') as SVGDefsElement
+        const root = svgElement('g') as SVGGElement
+        const groups = svgElement('g') as SVGGElement
+        const links = svgElement('g') as SVGGElement
+        const nodes = svgElement('g') as SVGGElement
+        const labels = svgElement('g') as SVGGElement
+        const overlay = svgElement('g') as SVGGElement
+        root.appendChild(groups); root.appendChild(links); root.appendChild(nodes)
+        root.appendChild(labels); root.appendChild(overlay)
+        ;(this.svg as any).replaceChildren(defs, root)
+        this.defs = defs
+        this.layers = { defs, root, groups, links, nodes, labels, overlay }
+        return this.layers
+    }
+
+    /** 播放一次性动画：挂类并在结束后移除，避免影响后续重绘。 */
+    private applyOneShot(group: SVGGElement, name: string, speed?: number) {
+        const def = animations.get(name)
+        if (!def) return
+        const inner = svgElement('g') as SVGGElement
+        while (group.firstChild) inner.appendChild(group.firstChild)
+        group.appendChild(inner)
+        applyAnimation(inner, animationClassName(def.name), def.duration, speed, 0)
+        ;(inner as SVGElement).style.animationDelay = '0s'
+    }
+
+    /** 用 Web Animations 做节点位移过渡（关键帧用绝对坐标，避免覆盖定位 transform）。 */
+    private transition(group: SVGGElement, prev: NodeVisual, node: { x: number; y: number; width?: number; height?: number }, duration: number) {
+        const animation = group.animate(
+            [
+                { transform: `translate(${prev.x}px, ${prev.y}px)` },
+                { transform: `translate(${node.x}px, ${node.y}px)` }
+            ],
+            { duration, easing: 'cubic-bezier(.22,.61,.36,1)' }
+        )
+        this.transitions.add(animation)
+        const release = () => this.transitions.delete(animation)
+        animation.onfinish = release
+        animation.oncancel = release
+    }
+
+    private buildDefsInto(defs: SVGDefsElement, nodes: RenderContext['graphNodes']) {
+        ;(defs as any).replaceChildren?.()
+        if (typeof (defs as any).replaceChildren !== 'function') defs.innerHTML = ''
+        const theme = getTheme()
+
+        const style = svgElement('style')
+        style.textContent = `${animations.getStyleSheet()}\n${themes.cssText()}`
+        defs.appendChild(style)
+
+        const marker = svgElement('marker', {
+            id: 'go-diagram-arrow', viewBox: '0 0 10 10', refX: '9', refY: '5',
+            markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse'
+        })
+        marker.appendChild(svgElement('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: theme.link.arrowFill }))
+        defs.appendChild(marker)
+
+        if (theme.canvas.grid) {
+            const pattern = svgElement('pattern', {
+                id: 'go-diagram-grid', width: String(theme.canvas.gridSize ?? 20), height: String(theme.canvas.gridSize ?? 20),
+                patternUnits: 'userSpaceOnUse'
+            })
+            pattern.appendChild(svgElement('path', {
+                d: `M ${theme.canvas.gridSize ?? 20} 0 L 0 0 0 ${theme.canvas.gridSize ?? 20}`,
+                fill: 'none', stroke: theme.canvas.gridColor ?? 'transparent', 'stroke-width': '1'
+            }))
+            defs.appendChild(pattern)
+        }
+        renderIconDefs(defs, icons)
+        for (const node of nodes) renderers.nodeDefs(defs, node)
+    }
+
+    private buildDefs(nodes: RenderContext['graphNodes']): SVGDefsElement {
+        const defs = svgElement('defs') as SVGDefsElement
+        this.buildDefsInto(defs, nodes)
+        return defs
+    }
+
+    private renderOverlay(root: SVGGElement, overlay?: RenderOverlay) {
+        if (!overlay) return
+        const theme = getTheme()
+        if (overlay.marquee) {
+            const { start, current } = overlay.marquee
+            root.appendChild(svgElement('rect', {
+                x: String(Math.min(start.x, current.x)), y: String(Math.min(start.y, current.y)),
+                width: String(Math.abs(current.x - start.x)), height: String(Math.abs(current.y - start.y)),
+                fill: theme.overlay.marqueeFill, stroke: theme.overlay.marqueeStroke,
+                'stroke-width': '1', 'stroke-dasharray': '4 3', 'pointer-events': 'none'
+            }))
+        }
+        if (overlay.previewLink) {
+            const { from, to } = overlay.previewLink
+            root.appendChild(svgElement('line', {
+                x1: String(from.x), y1: String(from.y), x2: String(to.x), y2: String(to.y),
+                stroke: theme.overlay.previewStroke, 'stroke-width': '2', 'stroke-dasharray': '6 4',
+                'marker-end': 'url(#go-diagram-arrow)', 'pointer-events': 'none'
+            }))
+            root.appendChild(svgElement('circle', {
+                cx: String(to.x), cy: String(to.y), r: '4',
+                fill: theme.overlay.previewStroke, 'pointer-events': 'none'
+            }))
+        }
+        for (const guide of overlay.guides ?? []) {
+            const line = guide.axis === 'x'
+              ? { x1: String(guide.value), y1: '-100000', x2: String(guide.value), y2: '100000' }
+              : { x1: '-100000', y1: String(guide.value), x2: '100000', y2: String(guide.value) }
+            root.appendChild(svgElement('line', {
+                ...line, stroke: theme.overlay.guideStroke, 'stroke-width': '1',
+                'stroke-dasharray': '5 4', 'pointer-events': 'none', 'data-guide': guide.axis
+            }))
+        }
+        if (overlay.focusNode) {
+            const visual = this.visuals.get(overlay.focusNode)
+            if (visual) {
+                const transform = visual.group.getAttribute('transform') ?? ''
+                const match = /translate\(([-\d.]+)[ ,]+([-\d.]+)\)/.exec(transform)
+                if (match) {
+                    const node = this.vm.getNode(overlay.focusNode)
+                    if (node) {
+                        root.appendChild(svgElement('rect', {
+                            x: String(Number(match[1]) - 8), y: String(Number(match[2]) - 8),
+                            width: String((node.width ?? DEFAULT_W) + 16), height: String((node.height ?? DEFAULT_H) + 16),
+                            rx: '8', fill: 'none', stroke: theme.overlay.focusStroke,
+                            'stroke-width': '2', 'stroke-dasharray': '3 3', 'pointer-events': 'none',
+                            'data-focus-ring': overlay.focusNode
+                        }))
+                    }
+                }
+            }
+        }
+    }
+}
+
+type RenderContext = {
+  theme: string
+  graphNodes: Array<import('../model/types').NodeData>
+  drawnNodes: Array<import('../model/types').NodeData>
+  drawnLinks: Array<import('../model/types').LinkData>
+  nodes: Map<string, import('../model/types').NodeData>
+  centers: Map<string, Point>
+  obstacles: Rect[]
+  visibleGroups: Array<import('../model/types').GroupData>
+  entering?: Map<string, string>
+  exiting?: Map<string, string>
+  onAction?: (event: ContentActionEvent) => void
+  transitionMs: number
+}
+
+export { NS }

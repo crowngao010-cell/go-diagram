@@ -1,0 +1,5 @@
+{
+  "name": "脏数据：悬空连线端点",
+  "nodes": [{ "id": "only", "x": 0, "y": 0 }],
+  "links": [{ "id": "bad", "from": "only", "to": "ghost" }]
+}

@@ -1,0 +1,484 @@
+{
+  "name": "测试用例执行流程（远程加载示例）",
+  "version": "1.0.0",
+  "description": "通过 fetch('/data/testcase-flow.json') 请求后加载的模拟测试用例数据，包含节点、连线、组合与用例清单",
+  "layout": "layered",
+  "layoutOptions": {
+    "spacing": 46,
+    "iterations": 6
+  },
+  "cases": [
+    {
+      "id": "TC-001",
+      "title": "登录成功跳转首页",
+      "owner": "张敏",
+      "priority": "P0",
+      "status": "通过",
+      "module": "账号"
+    },
+    {
+      "id": "TC-002",
+      "title": "错误密码提示与锁定",
+      "owner": "张敏",
+      "priority": "P0",
+      "status": "通过",
+      "module": "账号"
+    },
+    {
+      "id": "TC-003",
+      "title": "购物车批量结算",
+      "owner": "李昊",
+      "priority": "P1",
+      "status": "失败",
+      "module": "交易"
+    },
+    {
+      "id": "TC-004",
+      "title": "优惠券叠加计算",
+      "owner": "李昊",
+      "priority": "P1",
+      "status": "阻塞",
+      "module": "交易"
+    },
+    {
+      "id": "TC-005",
+      "title": "订单列表分页加载",
+      "owner": "王蕾",
+      "priority": "P2",
+      "status": "未执行",
+      "module": "订单"
+    },
+    {
+      "id": "TC-006",
+      "title": "售后申请与审核流",
+      "owner": "王蕾",
+      "priority": "P1",
+      "status": "通过",
+      "module": "订单",
+      "steps": ["提交申请", "客服审核", "退款入账"],
+      "tags": ["回归", "流程"]
+    },
+    {
+      "id": "TC-007",
+      "title": "库存扣减并发控制",
+      "owner": "陈默",
+      "priority": "P0",
+      "status": "失败",
+      "module": "交易",
+      "steps": ["并发下单", "校验库存", "幂等扣减"]
+    },
+    {
+      "id": "TC-008",
+      "title": "消息推送到达率",
+      "owner": "陈默",
+      "priority": "P2",
+      "status": "未执行",
+      "module": "通知"
+    },
+    {
+      "id": "TC-009",
+      "title": "灰度发布路由命中",
+      "owner": "赵琪",
+      "priority": "P1",
+      "status": "阻塞",
+      "module": "发布"
+    },
+    {
+      "id": "TC-010",
+      "title": "监控告警阈值触发",
+      "owner": "赵琪",
+      "priority": "P1",
+      "status": "通过",
+      "module": "运维"
+    },
+    {
+      "id": "TC-011",
+      "title": "数据报表导出一致性",
+      "owner": "张敏",
+      "priority": "P2",
+      "status": "未执行",
+      "module": "报表"
+    },
+    {
+      "id": "TC-012",
+      "title": "权限边界越权校验",
+      "owner": "李昊",
+      "priority": "P0",
+      "status": "通过",
+      "module": "账号",
+      "tags": ["安全", "回归"]
+    }
+  ],
+  "summary": {
+    "total": 12,
+    "passed": 5,
+    "failed": 2,
+    "blocked": 2,
+    "pending": 3,
+    "owners": ["张敏", "李昊", "王蕾", "陈默", "赵琪"],
+    "modules": ["账号", "交易", "订单", "通知", "发布", "运维", "报表"]
+  },
+  "view": {
+    "scale": 1,
+    "offset": {
+      "x": 0,
+      "y": 0
+    }
+  },
+  "diagram": {
+    "nodes": [
+      {
+        "id": "case-design",
+        "x": 40,
+        "y": 180,
+        "width": 140,
+        "height": 64,
+        "text": "用例设计",
+        "shape": "stadium",
+        "fill": "#6366f1",
+        "stroke": "#312e81",
+        "shadow": true,
+        "icon": {
+          "name": "target",
+          "size": 18,
+          "color": "#fff"
+        },
+        "textStyle": {
+          "fontSize": 13,
+          "fontWeight": "bold"
+        }
+      },
+      {
+        "id": "case-review",
+        "x": 240,
+        "y": 180,
+        "width": 130,
+        "height": 90,
+        "text": "用例评审",
+        "shape": "diamond",
+        "fill": "#8b5cf6",
+        "stroke": "#4c1d95",
+        "shadow": true,
+        "icon": {
+          "name": "eye",
+          "size": 16,
+          "color": "#fff"
+        },
+        "textStyle": {
+          "fontSize": 12,
+          "fontWeight": "bold"
+        }
+      },
+      {
+        "id": "env-setup",
+        "x": 420,
+        "y": 180,
+        "width": 140,
+        "height": 64,
+        "text": "环境准备",
+        "shape": "rounded",
+        "radius": 10,
+        "fill": "#0ea5e9",
+        "stroke": "#075985",
+        "shadow": true,
+        "icon": {
+          "name": "box",
+          "size": 18,
+          "color": "#fff"
+        },
+        "textStyle": {
+          "fontSize": 13,
+          "fontWeight": "bold"
+        }
+      },
+      {
+        "id": "smoke",
+        "x": 620,
+        "y": 90,
+        "width": 140,
+        "height": 64,
+        "text": "冒烟执行",
+        "shape": "hexagon",
+        "fill": "#14b8a6",
+        "stroke": "#115e59",
+        "shadow": true,
+        "icon": {
+          "name": "zap",
+          "size": 18,
+          "color": "#fff"
+        },
+        "textStyle": {
+          "fontSize": 13,
+          "fontWeight": "bold"
+        }
+      },
+      {
+        "id": "regression",
+        "x": 620,
+        "y": 270,
+        "width": 140,
+        "height": 64,
+        "text": "回归执行",
+        "shape": "hexagon",
+        "fill": "#0891b2",
+        "stroke": "#155e75",
+        "shadow": true,
+        "icon": {
+          "name": "test",
+          "size": 18,
+          "color": "#fff"
+        },
+        "textStyle": {
+          "fontSize": 13,
+          "fontWeight": "bold"
+        }
+      },
+      {
+        "id": "dashboard",
+        "x": 830,
+        "y": 180,
+        "width": 196,
+        "height": 132,
+        "shape": "rounded",
+        "radius": 12,
+        "fill": "#1e293b",
+        "stroke": "#38bdf8",
+        "strokeWidth": 2,
+        "shadow": true,
+        "contentDirection": "column",
+        "contentPadding": 12,
+        "contentGap": 5,
+        "contents": [
+          {
+            "type": "text",
+            "value": "质量看板",
+            "fontSize": 14,
+            "fontWeight": "bold",
+            "color": "#e2e8f0"
+          },
+          {
+            "type": "icon",
+            "iconSource": "name",
+            "value": "server",
+            "size": 18,
+            "color": "#38bdf8"
+          },
+          {
+            "type": "progress",
+            "progress": 68,
+            "max": 100,
+            "size": 8,
+            "color": "#38bdf8",
+            "background": "#334155"
+          },
+          {
+            "type": "badge",
+            "value": "通过率 68%",
+            "fontSize": 11,
+            "background": "#0ea5e9",
+            "color": "#fff"
+          },
+          {
+            "type": "divider",
+            "color": "#334155"
+          },
+          {
+            "type": "button",
+            "value": "刷新",
+            "action": "deploy",
+            "background": "#0ea5e9",
+            "color": "#fff",
+            "fontSize": 12
+          }
+        ]
+      },
+      {
+        "id": "defect",
+        "x": 1080,
+        "y": 90,
+        "width": 140,
+        "height": 64,
+        "text": "缺陷跟踪",
+        "shape": "rounded",
+        "radius": 10,
+        "fill": "#f97316",
+        "stroke": "#9a3412",
+        "shadow": true,
+        "icon": {
+          "name": "lightbulb",
+          "size": 18,
+          "color": "#fff"
+        },
+        "textStyle": {
+          "fontSize": 13,
+          "fontWeight": "bold"
+        }
+      },
+      {
+        "id": "report",
+        "x": 1080,
+        "y": 270,
+        "width": 140,
+        "height": 64,
+        "text": "测试报告",
+        "shape": "parallelogram",
+        "fill": "#eab308",
+        "stroke": "#854d0e",
+        "shadow": true,
+        "icon": {
+          "name": "flag",
+          "size": 18,
+          "color": "#fff"
+        },
+        "textStyle": {
+          "fontSize": 13,
+          "fontWeight": "bold"
+        }
+      },
+      {
+        "id": "archive",
+        "x": 1280,
+        "y": 180,
+        "width": 140,
+        "height": 64,
+        "text": "归档发布",
+        "shape": "stadium",
+        "fill": "#059669",
+        "stroke": "#065f46",
+        "shadow": true,
+        "icon": {
+          "name": "database",
+          "size": 18,
+          "color": "#fff"
+        },
+        "textStyle": {
+          "fontSize": 13,
+          "fontWeight": "bold"
+        }
+      }
+    ],
+    "links": [
+      {
+        "id": "l1",
+        "from": "case-design",
+        "to": "case-review",
+        "arrow": "end",
+        "label": "提交",
+        "lineType": "solid",
+        "animation": "flow"
+      },
+      {
+        "id": "l2",
+        "from": "case-review",
+        "to": "env-setup",
+        "arrow": "end",
+        "label": "通过",
+        "lineType": "dashed",
+        "animation": "flow"
+      },
+      {
+        "id": "l3",
+        "from": "env-setup",
+        "to": "smoke",
+        "arrow": "end",
+        "label": "就绪",
+        "lineType": "double",
+        "animation": "neon"
+      },
+      {
+        "id": "l4",
+        "from": "env-setup",
+        "to": "regression",
+        "arrow": "end",
+        "label": "就绪",
+        "lineType": "double-dashed",
+        "animation": "neon"
+      },
+      {
+        "id": "l5",
+        "from": "smoke",
+        "to": "dashboard",
+        "arrow": "end",
+        "label": "结果",
+        "lineType": "dotted"
+      },
+      {
+        "id": "l6",
+        "from": "regression",
+        "to": "dashboard",
+        "arrow": "end",
+        "label": "结果",
+        "lineType": "dotted"
+      },
+      {
+        "id": "l7",
+        "from": "smoke",
+        "to": "defect",
+        "arrow": "end",
+        "label": "失败用例",
+        "lineType": "dash-dot",
+        "animation": "comet"
+      },
+      {
+        "id": "l8",
+        "from": "defect",
+        "to": "report",
+        "arrow": "end",
+        "label": "回归通过",
+        "lineType": "solid"
+      },
+      {
+        "id": "l9",
+        "from": "dashboard",
+        "to": "archive",
+        "arrow": "end",
+        "label": "达标",
+        "lineType": "triple",
+        "animation": "energy"
+      },
+      {
+        "id": "l10",
+        "from": "report",
+        "to": "archive",
+        "arrow": "end",
+        "label": "签字",
+        "lineType": "railroad"
+      }
+    ],
+    "groups": [
+      {
+        "id": "prepare",
+        "label": "准备阶段",
+        "nodes": [
+          "case-design",
+          "case-review",
+          "env-setup"
+        ],
+        "stroke": "#6366f1",
+        "padding": 20
+      },
+      {
+        "id": "execute",
+        "label": "执行阶段",
+        "nodes": [
+          "smoke",
+          "regression",
+          "dashboard"
+        ],
+        "stroke": "#0ea5e9",
+        "padding": 20
+      },
+      {
+        "id": "finish",
+        "label": "收尾阶段",
+        "nodes": [
+          "defect",
+          "report",
+          "archive"
+        ],
+        "stroke": "#059669",
+        "padding": 20
+      }
+    ]
+  }
+}

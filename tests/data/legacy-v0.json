@@ -1,0 +1,14 @@
+{
+  "version": 0,
+  "name": "旧版本数据（迁移测试）",
+  "nodes": [
+    { "id": "n1", "x": 0, "y": 0, "label": "旧标题", "color": "#ff0000", "nodeType": "rounded" },
+    { "id": "n2", "x": 220, "y": 0, "label": "第二节点" }
+  ],
+  "links": [
+    { "id": "l1", "fromNode": "n1", "toNode": "n2", "dashed": true }
+  ],
+  "groups": [
+    { "id": "g", "title": "旧组合", "nodeIds": ["n1"] }
+  ]
+}

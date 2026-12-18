@@ -1,0 +1,21 @@
+{
+  "name": "业务包裹载荷",
+  "layout": "tree",
+  "layoutOptions": { "spacing": 44, "direction": "horizontal" },
+  "view": { "scale": 0.9, "offset": { "x": 12, "y": 8 } },
+  "diagram": {
+    "nodes": [
+      { "id": "root", "x": 0, "y": 0, "text": "根" },
+      { "id": "c1", "x": 0, "y": 0, "text": "子 1" },
+      { "id": "c2", "x": 0, "y": 0, "text": "子 2" }
+    ],
+    "links": [
+      { "id": "r1", "from": "root", "to": "c1" },
+      { "id": "r2", "from": "root", "to": "c2" }
+    ]
+  },
+  "cases": [
+    { "id": "TC-W-01", "title": "包裹载荷归一化" },
+    { "id": "TC-W-02", "title": "布局选项透传" }
+  ]
+}

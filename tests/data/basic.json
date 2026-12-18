@@ -1,0 +1,18 @@
+{
+  "name": "基础四节点图",
+  "schemaVersion": 2,
+  "nodes": [
+    { "id": "start", "x": 40, "y": 40, "width": 140, "height": 60, "text": "开始", "shape": "rounded", "fill": "#2563eb" },
+    { "id": "build", "x": 260, "y": 40, "width": 140, "height": 60, "text": "构建", "shape": "hexagon", "fill": "#0891b2" },
+    { "id": "test", "x": 480, "y": 40, "width": 140, "height": 60, "text": "测试", "shape": "diamond", "fill": "#7c3aed" },
+    { "id": "done", "x": 700, "y": 40, "width": 140, "height": 60, "text": "完成", "shape": "stadium", "fill": "#16a34a" }
+  ],
+  "links": [
+    { "id": "l1", "from": "start", "to": "build", "arrow": "end", "lineType": "solid", "label": "触发" },
+    { "id": "l2", "from": "build", "to": "test", "arrow": "end", "lineType": "dashed", "label": "产物", "animation": "flow" },
+    { "id": "l3", "from": "test", "to": "done", "arrow": "end", "lineType": "double", "label": { "text": "通过率 98%", "fontSize": 11 } }
+  ],
+  "groups": [
+    { "id": "g-pipeline", "label": "流水线", "nodes": ["start", "build", "test"], "padding": 16 }
+  ]
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>go-diagram 演示站</title>
+  <link rel="stylesheet" href="/demo/demo.css">
+</head>
+<body>
+  <div class="topbar">
+    <span class="brand">go-diagram <small>演示站 · 按功能分类</small></span>
+    <span class="spacer"></span>
+    <button id="viewSource" title="查看演示站与相关模块的源码">查看源码</button>
+    <label>主题 <select id="themeSelect">
+      <option value="light">浅色</option><option value="dark">深色</option>
+      <option value="high-contrast">高对比度</option><option value="ocean">海洋</option>
+    </select></label>
+  </div>
+  <div class="hub">
+    <h1>go-diagram · SVG 图编辑器演示站</h1>
+    <p class="lead">原来所有测试用例挤在一个页面上，现在按功能拆成 7 个独立展示页。每个页面都具备
+      <b>保存数据 / 加载数据 / 恢复默认</b> 三个基础功能，并共享悬浮视图工具栏（放大 / 缩小 / 恢复 / 全屏）、
+      右下角 Overview 鹰眼小窗口与浅色 / 深色主题（默认浅色）。每页顶栏都有「查看源码」，
+      可直接浏览该页脚本、相关运行时模块与通用框架的原始代码（带行号与语法高亮）。</p>
+    <div class="cards">
+      <a class="card" href="/pages/layouts.html"><span class="tag">布局</span><h2>布局与同心圆</h2><p>6 种内置布局（含新增同心圆）、3 种自定义布局注册方式；同心圆支持按拓扑深度 / 连接度数 / 组合归属 / 均匀分环，附测试案例数据。</p></a>
+      <a class="card" href="/pages/nodes.html"><span class="tag">节点</span><h2>节点与形状</h2><p>10 种形状、复杂内容交互、自定义图片节点、文本换行 / 省略、第三方图标库（Iconify / iconfont）、节点模板与增删动画。</p></a>
+      <a class="card" href="/pages/links.html"><span class="tag">连线</span><h2>连线与线型</h2><p>11 种线型、4 种路由（直线 / 正交 / 贝塞尔 / 自动绕行）、动画库、箭头层级与标签避让案例。</p></a>
+      <a class="card" href="/pages/groups.html"><span class="tag">组合</span><h2>组合展开 / 收起</h2><p>组合折叠为组合节点并自动重映射连线、嵌套组合、整组拖动与组内约束、组内布局与组合复制。</p></a>
+      <a class="card" href="/pages/dnd.html"><span class="tag">拖放</span><h2>拖放编排流程</h2><p>左侧工具栏预置 7 种节点，拖放到画布创建节点、拖到已有节点上自动建连，快速配置流程并保存。</p></a>
+      <a class="card" href="/pages/data.html"><span class="tag">数据</span><h2>数据与导出</h2><p>远程加载模拟测试用例 JSON、保存 / 恢复 / 清除快照，导出 JSON / SVG / PNG / PDF。</p></a>
+      <a class="card" href="/pages/bench.html"><span class="tag">性能</span><h2>500 节点性能</h2><p>加载 500 节点基准数据，实测渲染 / 布局 / 增量历史耗时，并执行交互流程自检（拖拽坐标 + 一次手势一条历史）。</p></a>
+    </div>
+    <div class="footer">
+      <div>公共能力：<code>Diagram.zoomBy() / resetView() / fit() / onViewChange() / clientToWorld() / worldBounds()</code>、
+        <code>Overview</code> 鹰眼组件、<code>themes</code> 主题注册表、<code>ConcentricLayout</code>、<code>installPlugin()</code> 插件机制。</div>
+      <div>测试：<code>yarn test</code>（tsc 类型检查）、<code>node scripts/run-tests.mjs</code>（全量用例）、
+        <code>node scripts/run-tests.mjs tests/bench.ts</code>（500 节点性能基准）、<code>yarn dev</code> 启动本演示站。</div>
+    </div>
+  </div>
+  <script type="module">
+    import { installSourceViewer } from '/demo/source.js'
+    installSourceViewer({ page: 'hub', title: '演示站首页' })
+    const key = 'go-diagram:demo:theme'
+    const select = document.getElementById('themeSelect')
+    const apply = (name, persist = true) => {
+      document.documentElement.dataset.theme = name === 'light' || name === 'ocean' ? 'light' : 'dark'
+      select.value = name
+      if (persist) try { localStorage.setItem(key, name) } catch { /* noop */ }
+    }
+    apply(localStorage.getItem(key) || 'light', false)
+    select.addEventListener('change', () => apply(select.value))
+  </script>
+</body>
+</html>

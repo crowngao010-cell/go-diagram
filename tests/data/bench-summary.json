@@ -1,0 +1,41 @@
+{
+  "generatedBy": "scripts/gen-test-data.mjs",
+  "summary": [
+    {
+      "count": 100,
+      "file": "public/data/bench-100.json",
+      "nodes": 100,
+      "links": 109,
+      "groups": 2,
+      "cols": 10,
+      "bytes": 19375
+    },
+    {
+      "count": 500,
+      "file": "public/data/bench-500.json",
+      "nodes": 500,
+      "links": 549,
+      "groups": 7,
+      "cols": 22,
+      "bytes": 97190
+    },
+    {
+      "count": 1000,
+      "file": "public/data/bench-1000.json",
+      "nodes": 1000,
+      "links": 1099,
+      "groups": 13,
+      "cols": 32,
+      "bytes": 194656
+    },
+    {
+      "count": 5000,
+      "file": "public/data/bench-5000.json",
+      "nodes": 5000,
+      "links": 5499,
+      "groups": 63,
+      "cols": 71,
+      "bytes": 998655
+    }
+  ]
+}

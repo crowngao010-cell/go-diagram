@@ -1,0 +1,53 @@
+{
+  "name": "复杂能力矩阵",
+  "schemaVersion": 2,
+  "layout": "layered",
+  "theme": "ocean",
+  "route": "orthogonal",
+  "nodes": [
+    {
+      "id": "api", "x": 40, "y": 60, "width": 180, "height": 90, "shape": "rounded",
+      "text": "这是一个非常长到需要多行的节点标题文字", "textWrap": "wrap",
+      "fill": "#0ea5e9", "gradient": ["#0284c7", "#38bdf8"], "shadow": true,
+      "icon": { "name": "api", "size": 22, "color": "#ffffff" },
+      "anchors": [{ "x": 90, "y": 0, "dir": "top" }, { "x": 180, "y": 45, "dir": "right" }],
+      "ariaLabel": "API 网关节点"
+    },
+    {
+      "id": "worker", "x": 300, "y": 60, "width": 190, "height": 110, "shape": "rect",
+      "fill": "#1e293b", "autoSize": true, "contentPadding": 12, "contentGap": 8,
+      "contents": [
+        { "type": "text", "value": "Worker 集群", "fontSize": 14, "color": "#f8fafc" },
+        { "type": "progress", "progress": 72, "color": "#38bdf8" },
+        { "type": "badge", "value": "运行中", "background": "#16a34a" },
+        { "type": "divider" },
+        { "type": "button", "value": "部署", "action": "deploy" }
+      ]
+    },
+    { "id": "cache", "x": 560, "y": 60, "width": 140, "height": 60, "shape": "ellipse", "text": "缓存", "fill": "#f59e0b" },
+    { "id": "db", "x": 560, "y": 180, "width": 140, "height": 60, "shape": "circle", "text": "DB", "fill": "#7c3aed" },
+    { "id": "edge", "x": 40, "y": 240, "width": 140, "height": 60, "shape": "parallelogram", "text": "边缘节点", "textWrap": "ellipsis", "fill": "#334155" },
+    {
+      "id": "pic", "x": 300, "y": 240, "width": 160, "height": 90, "shape": "stadium",
+      "image": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='90'><rect width='160' height='90' fill='%2306b6d4'/></svg>",
+      "imageFit": "cover", "text": "图片节点"
+    }
+  ],
+  "links": [
+    { "id": "e1", "from": "api", "to": "worker", "arrow": "end", "lineType": "double-dashed", "route": "bezier", "label": "gRPC", "animation": "comet" },
+    { "id": "e2", "from": "worker", "to": "cache", "arrow": "both", "lineType": "dotted", "route": "orthogonal", "label": { "text": "读缓存", "avoidNodes": true } },
+    { "id": "e3", "from": "worker", "to": "db", "lineType": "railroad", "route": "avoid", "label": "持久化" },
+    { "id": "e4", "from": "edge", "to": "api", "lineType": "dash-dot", "arrow": "end", "label": "上报" },
+    { "id": "e5", "from": "pic", "to": "worker", "lineType": "triple", "arrow": "end" }
+  ],
+  "groups": [
+    { "id": "g-core", "label": "核心服务", "nodes": ["api", "worker"], "padding": 20 },
+    { "id": "g-storage", "label": "存储层", "nodes": ["cache", "db"], "padding": 18, "parent": "g-core", "collapsed": true },
+    { "id": "g-edge", "label": "边缘", "nodes": ["edge", "pic"], "padding": 16 }
+  ],
+  "cases": [
+    { "id": "TC-C-01", "title": "复杂节点渲染", "expect": "内容不溢出" },
+    { "id": "TC-C-02", "title": "嵌套组合折叠", "expect": "连线重映射" },
+    { "id": "TC-C-03", "title": "路由 × 线型", "expect": "箭头唯一" }
+  ]
+}

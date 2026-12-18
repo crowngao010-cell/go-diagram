@@ -1,0 +1,9 @@
+{
+  "name": "脏数据：组合成员与父组合失效",
+  "nodes": [{ "id": "a", "x": 0, "y": 0 }],
+  "links": [],
+  "groups": [
+    { "id": "g1", "label": "组", "nodes": ["a", "ghost"], "bounds": { "x": 0, "y": 0 } },
+    { "id": "g2", "label": "子组", "nodes": ["a"], "parent": "missing" }
+  ]
+}

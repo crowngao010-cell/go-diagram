@@ -1,0 +1,621 @@
+import { DiagramViewModel, Clipboard } from './DiagramViewModel'
+import { ContextMenu, ContextMenuItem, ContextMenuProvider } from './contextMenu'
+import { DiagramRenderer, RenderOverlay, GuideLine } from '../view/DiagramRenderer'
+import { bindInteractions, InteractionHost } from './interactions'
+import { ContentActionEvent } from '../view/contentRenderer'
+import { animations } from '../animation/Animation'
+import { Bounds, DiagramData, GroupData, LinkData, NodeData, Point } from '../model/types'
+import { Layout, LayoutOptions, layouts } from '../layout/Layout'
+import { themes, setTheme as activateTheme } from '../theme/Theme'
+import { routers } from '../route/Route'
+import { renderers, tools, Tool } from '../view/registry'
+import { alignNodes, AlignmentConfig, DEFAULT_ALIGNMENT, AlignMode, distributeNodes, NodeBox } from './alignment'
+import {
+  ExportOptions, exportPNG, exportPDF, exportSVG, download as downloadBlob
+} from './exporter'
+import {
+  DEFAULT_STORAGE_KEY, DiagramPayload, DiagramSnapshot, ViewState,
+  createSnapshot, parseDiagramPayload, parseSnapshot
+} from './persistence'
+import { assertValidDiagram } from './schema'
+
+/** 远程加载选项：布局、视图与 fit 行为。 */
+export type LoadOptions = {
+  /** 布局名或 Layout 实例；缺省取 JSON 中的 layout / view.layout */
+  layout?: Layout | string
+  layoutOptions?: LayoutOptions
+  /** 是否应用 JSON 中的 scale/offset，默认 true */
+  applyView?: boolean
+  /** 加载后自动适应画布，默认 true */
+  fit?: boolean
+  signal?: AbortSignal
+}
+
+type Unsubscribe = () => void
+
+/** 视图缩放范围：下限放宽到 0.05，便于 fit 大图与同心圆多环布局。 */
+const MIN_SCALE = 0.05
+const MAX_SCALE = 3
+const clampScale = (value: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, value))
+
+export class Diagram {
+    private svg: SVGSVGElement
+    private host: HTMLElement
+    private vm: DiagramViewModel
+    private renderer: DiagramRenderer
+    private scale = 1
+    private offset: Point = { x: 0, y: 0 }
+    private disposers: Unsubscribe[] = []
+    private destroyed = false
+    private clipboard: Clipboard | null = null
+    private menuProviders: ContextMenuProvider[] = []
+    private menu: ContextMenu
+    private linkSeq = 0
+    /** 最近一次应用的布局名，写入快照便于恢复现场 */
+    private currentLayout?: string
+    /** 布局过渡时长（毫秒），0 关闭 */
+    private transitionMs = 450
+    /** 下一次 render 是否允许位置过渡：仅布局调用授予一次，拖拽/API 改坐标一律不过渡 */
+    private transitionBudget = 0
+    /** 拖拽手势进行中，强制关闭过渡以保证节点即时跟手 */
+    private gestureActive = false
+    /** 正在播放入场 / 出场动画的节点 */
+    private entering = new Map<string, string>()
+    private exiting = new Map<string, string>()
+    /** 内容项交互监听 */
+    private actionListeners = new Set<(event: ContentActionEvent) => void>()
+    /** 对齐参考线（拖拽时由交互层写入，渲染时合并进 overlay） */
+    private guides: GuideLine[] = []
+    /** 键盘焦点节点 id（焦点环） */
+    private focusNode?: string
+    /** 视口裁剪开关 */
+    private culling = true
+    /** 视图（缩放 / 平移 / 窗口尺寸）变化监听，供 overview 等外部视图同步 */
+    private viewListeners = new Set<(view: ViewState & { width: number; height: number }) => void>()
+    private lastViewKey = ''
+    /** 网格吸附 / 参考线配置 */
+    private alignmentConfig: AlignmentConfig = { ...DEFAULT_ALIGNMENT }
+
+    constructor(container: string | HTMLElement, data?: DiagramData) {
+        const host = typeof container === 'string' ? document.querySelector<HTMLElement>(container) : container
+        if (!host) throw new Error('Diagram container was not found')
+        this.host = host
+        if (getComputedStyle(host).position === 'static') host.style.position = 'relative'
+        host.innerHTML = ''
+        this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+        this.svg.setAttribute('width', '100%')
+        this.svg.setAttribute('height', '100%')
+        this.svg.style.background = '#f8fafc'
+        this.svg.style.cursor = 'grab'
+        host.appendChild(this.svg)
+        this.vm = new DiagramViewModel(data)
+        this.renderer = new DiagramRenderer(this.svg, this.vm)
+        this.menu = new ContextMenu(host, () => this.defaultMenuItems(), this.menuProviders)
+
+        this.disposers.push(this.vm.on('changed', () => this.render()))
+        this.disposers.push(this.vm.on('selectionChanged', () => this.render()))
+        this.disposers.push(bindInteractions(this.createHost()))
+        this.render()
+    }
+
+    private createHost(): InteractionHost {
+        return {
+            svg: this.svg,
+            getScale: () => this.scale,
+            setScale: value => { this.scale = value },
+            getOffset: () => this.offset,
+            setOffset: point => { this.offset = point },
+            point: event => this.point(event),
+            render: overlay => this.render(overlay),
+            undo: () => this.undo(),
+            redo: () => this.redo(),
+            selectNode: (id, additive) => this.vm.selectNode(id, additive),
+            selectLink: (id, additive) => this.vm.selectLink(id, additive),
+            selectNodes: (ids, additive) => this.vm.select(ids, additive),
+            clearSelection: () => this.vm.clearSelection(),
+            selectAll: () => this.vm.selectAll(),
+            selectedNodeIds: () => [...this.vm.selectedNodes],
+            getNodeBox: id => {
+                const node = this.vm.getNode(id)
+                return node ? {
+                    x: node.x, y: node.y,
+                    width: node.width ?? 140, height: node.height ?? 60
+                } : undefined
+            },
+            allNodeBoxes: () => this.vm.data.nodes.map(node => ({
+                id: node.id, x: node.x, y: node.y,
+                width: node.width ?? 140, height: node.height ?? 60
+            })),
+            beginTransaction: () => { this.gestureActive = true; this.vm.beginTransaction() },
+            endTransaction: () => { this.gestureActive = false; this.vm.endTransaction() },
+            translateNodes: delta => this.vm.translateNodes(delta),
+            translateGroup: (id, delta) => this.vm.translateGroup(id, delta),
+            removeSelected: () => this.vm.removeSelected(),
+            copySelected: () => { this.clipboard = this.vm.copySelection() },
+            cutSelected: () => { this.clipboard = this.vm.cutSelection() },
+            paste: () => this.vm.paste(this.clipboard),
+            canLink: (from, to) => this.vm.canLink(from, to),
+            addLink: (from, to) => this.addLink({ id: `go-link-${++this.linkSeq}`, from, to, arrow: 'end' }),
+            nodeAt: (clientX, clientY) => {
+                const element = document.elementFromPoint(clientX, clientY) as Element | null
+                return element?.closest('[data-node-id]')?.getAttribute('data-node-id') ?? null
+            },
+            showContextMenu: (event, target) => this.menu.show(event, target, this.vm.selection),
+            alignment: () => this.alignmentConfig,
+            showGuides: guides => { this.guides = guides; this.render() },
+            zoomAt: (scale, clientX, clientY) => this.zoomAt(scale, clientX, clientY),
+            toggleGroup: id => this.toggleGroup(id),
+            moveSelectionBy: delta => this.moveSelectionBy(delta),
+            focusSelection: () => this.focusSelection()
+        }
+    }
+
+    private defaultMenuItems(): ContextMenuItem[] {
+        const hasSelection = this.vm.selectedNodes.size > 0 || this.vm.selectedLinks.size > 0
+        return [
+            { label: '删除', shortcut: 'Delete', disabled: !hasSelection, action: () => this.vm.removeSelected() },
+            { label: '复制', shortcut: 'Ctrl+C', disabled: !hasSelection, action: () => { this.clipboard = this.vm.copySelection() } },
+            { label: '剪切', shortcut: 'Ctrl+X', disabled: !hasSelection, action: () => { this.clipboard = this.vm.cutSelection() } },
+            { label: '粘贴', shortcut: 'Ctrl+V', disabled: !this.clipboard, action: () => this.vm.paste(this.clipboard) },
+            { separator: true },
+            {
+              label: `组合选中节点 (${this.vm.selectedNodes.size})`,
+              disabled: this.vm.selectedNodes.size < 2,
+              action: () => this.groupSelected()
+            },
+            {
+              label: '解散所在组合',
+              disabled: !this.groupOfSelection(),
+              action: () => { const id = this.groupOfSelection(); if (id) this.ungroup(id) }
+            },
+            { separator: true },
+            { label: '全选', shortcut: 'Ctrl+A', action: () => this.vm.selectAll() },
+            { label: '撤销', shortcut: 'Ctrl+Z', disabled: !this.vm.historySize, action: () => this.undo() },
+            { label: '重做', shortcut: 'Ctrl+Y', disabled: !this.vm.futureSize, action: () => this.redo() }
+        ]
+    }
+
+    /** 注册右键菜单扩展项，返回取消注册函数。 */
+    registerContextMenu(provider: ContextMenuProvider): Unsubscribe {
+        this.menuProviders.push(provider)
+        return () => {
+            const index = this.menuProviders.indexOf(provider)
+            if (index >= 0) this.menuProviders.splice(index, 1)
+        }
+    }
+
+    private point(event: { clientX: number; clientY: number }): Point {
+        const box = this.svg.getBoundingClientRect()
+        return {
+            x: (event.clientX - box.left - this.offset.x) / this.scale,
+            y: (event.clientY - box.top - this.offset.y) / this.scale
+        }
+    }
+
+    /** 解绑全部事件监听并移除 DOM，页面存在多个实例或组件卸载时必须调用。 */
+    destroy() {
+        if (this.destroyed) return
+        this.destroyed = true
+        this.disposers.forEach(dispose => dispose())
+        this.disposers = []
+        this.menu.destroy()
+        this.svg.remove()
+    }
+
+    private render(overlay?: RenderOverlay, preserveTransition = false) {
+        if (this.destroyed) return
+        if (overlay) this.menu.hide()
+        // 位置过渡是一次性额度：只有 layout() 授予；拖拽手势与出入场动画一律关闭，
+        // 否则每帧 mousemove 都会叠加一个 450ms 动画，节点看起来滞后/跑偏。
+        const allowTransition = this.transitionBudget > 0 && !this.gestureActive && !preserveTransition
+        this.transitionBudget = 0
+        // 对齐参考线 / 焦点环与框选、预览线合并进同一覆盖层
+        const merged = (this.guides.length || this.focusNode)
+            ? { ...(overlay ?? {}), ...(this.guides.length ? { guides: this.guides } : {}), ...(this.focusNode ? { focusNode: this.focusNode } : {}) }
+            : overlay
+        this.renderer.render(this.offset, this.scale, merged, {
+            transitionMs: allowTransition ? this.transitionMs : 0,
+            entering: this.entering,
+            exiting: this.exiting,
+            onAction: event => this.actionListeners.forEach(listener => listener(event)),
+            cull: this.culling
+        })
+        this.notifyViewChange()
+    }
+
+    /** 视图变化通知（同一次视图状态不重复触发）。 */
+    private notifyViewChange() {
+        const box = this.svg.getBoundingClientRect()
+        const key = `${this.scale}:${this.offset.x}:${this.offset.y}:${box.width}:${box.height}`
+        if (key === this.lastViewKey) return
+        this.lastViewKey = key
+        const view = { ...this.view, width: box.width, height: box.height }
+        this.viewListeners.forEach(listener => listener(view))
+    }
+
+    /** 订阅视图变化（缩放 / 平移 / 容器尺寸），返回取消订阅函数。 */
+    onViewChange(listener: (view: ViewState & { width: number; height: number }) => void): Unsubscribe {
+        this.viewListeners.add(listener)
+        listener({ ...this.view, width: this.svg.getBoundingClientRect().width, height: this.svg.getBoundingClientRect().height })
+        return () => this.viewListeners.delete(listener)
+    }
+
+    /** 设置布局 / 增删节点时的动画过渡时长（毫秒），0 表示关闭。 */
+    setTransitionDuration(ms: number) { this.transitionMs = Math.max(0, ms) }
+
+    /** 监听节点内容项（按钮 / 进度条）的交互动作。 */
+    onNodeAction(listener: (event: ContentActionEvent) => void): Unsubscribe {
+        this.actionListeners.add(listener)
+        return () => this.actionListeners.delete(listener)
+    }
+
+    get data() { return this.vm.data }
+    get viewModel() { return this.vm }
+    get scaleValue() { return this.scale }
+    get selection() { return this.vm.selection }
+    get historySize() { return this.vm.historySize }
+    get futureSize() { return this.vm.futureSize }
+    /** 增量历史占用统计（字节），用于大图基准。 */
+    get historyStats() { return this.vm.historyStats }
+    /** 增量渲染 / 视口裁剪统计。 */
+    get renderStats() { return this.renderer.renderStats }
+    get currentTheme() { return themes.active.name }
+    get currentRoute() { return routers.default }
+
+    /** 加载图数据：统一走 schema 校验，坏数据被拒绝且不改动当前画布。 */
+    load(data: DiagramData) {
+        assertValidDiagram(data)
+        this.vm.load(data)
+    }
+    toJSON() { return this.vm.toJSON() }
+    addNode(node: NodeData) { this.vm.addNode(node) }
+    updateNode(id: string, changes: Partial<NodeData>) { this.vm.updateNode(id, changes) }
+    addLink(link: LinkData) { this.vm.addLink(link) }
+    removeNode(id: string) { this.vm.removeNode(id) }
+    removeLink(id: string) { this.vm.removeLink(id) }
+
+    /**
+     * 带入场动画地追加节点。动画只影响视觉，数据立即生效、可被撤销。
+     * @param animation 入场动画名，默认取节点 enterAnimation 或 pop-in
+     */
+    addNodeAnimated(node: NodeData, animation: string = node.enterAnimation ?? 'pop-in') {
+        this.vm.addNode(node)
+        const def = animations.get(animation)
+        if (!def) return
+        this.entering.set(node.id, animation)
+        this.render(undefined, true)
+        const duration = (node.animationSpeed ?? def.duration) * 1000
+        window.setTimeout(() => {
+            this.entering.delete(node.id)
+            if (!this.destroyed) this.render(undefined, true)
+        }, duration + 30)
+    }
+
+    /**
+     * 带出场动画地删除节点：先播放动画，动画结束后真正从数据移除。
+     * @param animation 出场动画名，默认取节点 exitAnimation 或 pop-out
+     */
+    removeNodeAnimated(id: string, animation?: string) {
+        const node = this.vm.getNode(id)
+        if (!node) return
+        const name = animation ?? node.exitAnimation ?? 'pop-out'
+        const def = animations.get(name)
+        if (!def) { this.vm.removeNode(id); return }
+        this.exiting.set(id, name)
+        this.render(undefined, true)
+        const duration = (node.animationSpeed ?? def.duration) * 1000
+        window.setTimeout(() => {
+            this.exiting.delete(id)
+            if (!this.destroyed) this.vm.removeNode(id)
+        }, duration)
+    }
+
+    /**
+     * 应用布局。layout 可传入 Layout 实例，或注册表中的布局名称（如 'grid' / 'spiral'）。
+     * 动画过渡时长可用 setTransitionDuration 配置；animate=false 时立即定位。
+     */
+    layout(layout: Layout | string, options?: LayoutOptions, animate = true) {
+        const resolved = typeof layout === 'string' ? layouts.asLayout(layout) : layout
+        if (typeof layout === 'string') this.currentLayout = layout
+        // 只有这里授予一次性过渡额度，避免普通坐标变更（拖拽、API）触发动画
+        if (animate && this.transitionMs > 0) this.transitionBudget = 1
+        this.vm.applyLayout(resolved, options)
+    }
+
+    /** 按注册名应用布局的语义化别名，等价于 layout(name, options, animate)。 */
+    applyLayout(name: string, options?: LayoutOptions, animate = true) {
+        this.layout(name, options, animate)
+    }
+    undo() { this.vm.undo() }
+    redo() { this.vm.redo() }
+    selectAll() { this.vm.selectAll() }
+    clearSelection() { this.vm.clearSelection() }
+    copy() { this.clipboard = this.vm.copySelection() }
+    cut() { this.clipboard = this.vm.cutSelection() }
+    paste() { this.vm.paste(this.clipboard) }
+
+    fit() {
+        if (!this.data.nodes.length) return
+        const box = this.svg.getBoundingClientRect()
+        const bounds = this.worldBounds()
+        const padding = 24
+        const scale = Math.min(1, Math.max(0.05, Math.min(
+            (box.width - padding * 2) / bounds.width,
+            (box.height - padding * 2) / bounds.height
+        )))
+        this.scale = scale
+        // 把世界包围盒居中放进视口，横纵比例不同时留白均分
+        this.offset = {
+            x: (box.width - bounds.width * scale) / 2 - bounds.x * scale,
+            y: (box.height - bounds.height * scale) / 2 - bounds.y * scale
+        }
+        this.render()
+    }
+
+    // ---- v0.6 / v0.7 视图能力 ----
+
+    /** 切换主题（无需改动数据，导出 SVG 会保留当前主题）。 */
+    setTheme(name: string) { activateTheme(name); this.render() }
+
+    /** 切换全局连线路由；单条连线可用 link.route 覆盖。 */
+    setRoute(name: string) { routers.setDefault(name); this.render() }
+
+    /** 开关视口裁剪（增量渲染下生效）。 */
+    setCulling(enabled: boolean) { this.culling = enabled; this.render() }
+
+    /** 配置网格吸附与参考线。 */
+    setAlignment(config: Partial<AlignmentConfig>) { this.alignmentConfig = { ...this.alignmentConfig, ...config } }
+    get alignment(): AlignmentConfig { return { ...this.alignmentConfig } }
+
+    /** 以光标 / 双指中心为锚点缩放，滚轮与触屏共用。 */
+    zoomAt(scale: number, clientX: number, clientY: number) {
+        const box = this.svg.getBoundingClientRect()
+        const cursor = { x: clientX - box.left, y: clientY - box.top }
+        const before = this.point({ clientX, clientY })
+        this.scale = clampScale(scale)
+        this.offset = { x: cursor.x - before.x * this.scale, y: cursor.y - before.y * this.scale }
+        this.render()
+    }
+
+    /** 以画布中心为锚点按比例缩放（视图工具栏的放大 / 缩小）。 */
+    zoomBy(factor: number) {
+        const box = this.svg.getBoundingClientRect()
+        this.zoomAt(this.scale * factor, box.left + box.width / 2, box.top + box.height / 2)
+    }
+
+    /** 恢复 1:1 视图并回到原点。 */
+    resetView() { this.setView({ scale: 1, offset: { x: 0, y: 0 } }) }
+
+    /** 屏幕坐标 → 世界坐标，供拖放创建节点等外部交互复用。 */
+    clientToWorld(clientX: number, clientY: number): Point {
+        return this.point({ clientX, clientY })
+    }
+
+    /** 当前全部节点的世界坐标包围盒（overview / 自动布局使用）。 */
+    worldBounds(): Bounds {
+        const nodes = this.data.nodes
+        if (!nodes.length) return { x: 0, y: 0, width: 1, height: 1 }
+        const minX = Math.min(...nodes.map(node => node.x))
+        const minY = Math.min(...nodes.map(node => node.y))
+        const maxX = Math.max(...nodes.map(node => node.x + (node.width ?? 140)))
+        const maxY = Math.max(...nodes.map(node => node.y + (node.height ?? 60)))
+        return { x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) }
+    }
+
+    /** 键盘方向键移动选中节点（一次按键一条历史）。 */
+    moveSelectionBy(delta: Point) {
+        if (!this.vm.selectedNodes.size) return
+        this.vm.beginTransaction()
+        this.vm.translateNodes(delta)
+        this.vm.endTransaction()
+    }
+
+    /** 把焦点环移到当前选中的第一个节点，并尝试聚焦其 DOM。 */
+    focusSelection() {
+        this.focusNode = this.selection.nodes[0]
+        const el = this.focusNode
+            ? this.svg.querySelector(`[data-node-id="${this.focusNode}"]`)
+            : null
+        if (el && typeof (el as any).focus === 'function') (el as any).focus()
+        this.render()
+    }
+
+    /** 多节点对齐（left/right/top/bottom/centerX/centerY）。 */
+    alignSelection(mode: AlignMode) {
+        this.vm.applyPositions(alignNodes(this.selectedBoxes(), mode))
+    }
+
+    /** 多节点等间距分布。 */
+    distributeSelection(axis: 'x' | 'y') {
+        this.vm.applyPositions(distributeNodes(this.selectedBoxes(), axis))
+    }
+
+    private selectedBoxes(): NodeBox[] {
+        return this.data.nodes
+            .filter(node => this.vm.selectedNodes.has(node.id))
+            .map(node => ({
+                id: node.id, x: node.x, y: node.y,
+                width: node.width ?? 140, height: node.height ?? 60
+            }))
+    }
+
+    /** 使用指定渲染器集合（插件注册）。 */
+    useRenderer(name: string) { renderers.use(name); this.render() }
+    /** 注册自定义交互工具。 */
+    registerTool(tool: Tool) { tools.register(tool); return () => tools.unregister(tool.name) }
+    /** 激活交互工具（如套索、批注）。 */
+    setTool(name?: string) { tools.setActive(name) }
+
+    /** 复杂内容节点按内容总高自适应尺寸。 */
+    autoSizeNodes(onlyFlagged = true) { return this.vm.autoSizeNodes(onlyFlagged) }
+
+    // ---- 组合 ----
+
+    get groups(): GroupData[] { return this.vm.groups }
+
+    getGroupBounds(id: string): Bounds | undefined { return this.vm.getGroupBounds(id) }
+
+    addGroup(group: GroupData): GroupData { return this.vm.addGroup(group) }
+    removeGroup(id: string) { this.vm.removeGroup(id) }
+    /** 把当前选中的节点打包成一个组合（快捷键之外也可从右键菜单调用）。 */
+    groupSelected(label?: string): GroupData | undefined {
+        return this.vm.createGroup([...this.vm.selectedNodes], label ? { label } : {})
+    }
+    ungroup(id: string) { this.vm.removeGroup(id) }
+
+    private groupOfSelection(): string | undefined {
+        for (const id of this.vm.selectedNodes) {
+            const group = this.vm.groupOf(id)
+            if (group) return group.id
+        }
+        return undefined
+    }
+
+    /** 折叠 / 展开组合：成员数据不变，连线自动重映射到组合节点。 */
+    setGroupCollapsed(id: string, collapsed: boolean) { this.vm.setGroupCollapsed(id, collapsed) }
+    toggleGroup(id: string) {
+        const group = this.vm.getGroup(id)
+        if (group) this.vm.setGroupCollapsed(id, !group.collapsed)
+    }
+    /** 缩放组合外框（成员按比例缩放）。 */
+    resizeGroup(id: string, bounds: Bounds) { this.vm.resizeGroup(id, bounds) }
+    /** 整组复制（含后代组合与组内连线）。 */
+    copyGroup(id: string, offset?: Point) { return this.vm.copyGroup(id, offset) }
+    /** 删除组合及其全部成员节点。 */
+    removeGroupWithNodes(id: string) { this.vm.removeGroupWithNodes(id) }
+    /** 只针对某个组合的成员重新布局，并把结果映射进原外框范围。 */
+    layoutGroup(id: string, name = 'grid', options?: LayoutOptions) {
+        const group = this.vm.getGroup(id)
+        const bounds = this.vm.getGroupBounds(id)
+        if (!group || !bounds) return
+        const members = group.nodes
+        const sub: DiagramData = {
+            nodes: this.data.nodes.filter(node => members.includes(node.id)),
+            links: this.data.links.filter(link => members.includes(link.from) && members.includes(link.to))
+        }
+        if (!sub.nodes.length) return
+        const positions = layouts.asLayout(name).arrange(sub, options)
+        const xs = [...positions.values()].map(p => p.x)
+        const ys = [...positions.values()].map(p => p.y)
+        const minX = Math.min(...xs), minY = Math.min(...ys)
+        const maxX = Math.max(...xs) + 140, maxY = Math.max(...ys) + 60
+        const sx = Math.min(1, (bounds.width - 24) / Math.max(1, maxX - minX))
+        const sy = Math.min(1, (bounds.height - 24) / Math.max(1, maxY - minY))
+        const mapped = new Map<string, Point>()
+        for (const [nodeId, point] of positions) {
+            mapped.set(nodeId, {
+                x: bounds.x + 12 + (point.x - minX) * sx,
+                y: bounds.y + 12 + (point.y - minY) * sy
+            })
+        }
+        this.vm.applyPositions(mapped)
+    }
+
+    // ---- 视图状态（保存 / 恢复） ----
+
+    get view(): ViewState {
+        return {
+            scale: this.scale,
+            offset: { ...this.offset },
+            ...(this.currentLayout ? { layout: this.currentLayout } : {})
+        }
+    }
+
+    setView(view: Partial<ViewState>) {
+        if (view.scale !== undefined) this.scale = clampScale(view.scale)
+        if (view.offset) this.offset = { ...view.offset }
+        if (view.layout) this.currentLayout = view.layout
+        this.render()
+    }
+
+    // ---- 保存 / 恢复 / 远程加载 ----
+
+    /** 生成完整快照：nodes / links / groups + 缩放、平移、布局名、时间戳。 */
+    toSnapshot(name?: string): DiagramSnapshot { return createSnapshot(this.vm.data, this.view, name) }
+
+    /** 保存到 localStorage（存储不可用时忽略，仍可 downloadJSON 导出文件）。 */
+    save(key: string = DEFAULT_STORAGE_KEY): DiagramSnapshot {
+        const snapshot = this.toSnapshot()
+        try { localStorage.setItem(key, JSON.stringify(snapshot)) } catch { /* 隐私模式等 */ }
+        return snapshot
+    }
+
+    hasSavedData(key: string = DEFAULT_STORAGE_KEY): boolean {
+        try { return localStorage.getItem(key) !== null } catch { return false }
+    }
+
+    /** 从 localStorage 恢复数据 + 视图；不重新布局，位置与缩放原样还原。 */
+    restore(key: string = DEFAULT_STORAGE_KEY): boolean {
+        try {
+            const text = localStorage.getItem(key)
+            if (!text) return false
+            this.applyPayload(parseSnapshot(text), { fit: false, applyLayout: false })
+            return true
+        } catch { return false }
+    }
+
+    /** 下载完整快照 JSON 文件。 */
+    downloadJSON(filename = 'go-diagram.json') {
+        const blob = new Blob([JSON.stringify(this.toSnapshot(), null, 2)], { type: 'application/json;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const anchor = document.createElement('a')
+        anchor.href = url
+        anchor.download = filename
+        anchor.click()
+        URL.revokeObjectURL(url)
+    }
+
+    /**
+     * 通过 HTTP 请求加载远程 JSON 数据。
+     * 支持三种格式：直接 DiagramData、`{ diagram: ..., layout, cases }`、完整快照。
+     * 返回归一化载荷（含 meta，便于调用方读取业务字段如测试用例列表）。
+     */
+    async loadFromURL(url: string, options: LoadOptions = {}): Promise<DiagramPayload> {
+        const response = await fetch(url, options.signal ? { signal: options.signal } : undefined)
+        if (!response.ok) throw new Error(`Failed to load ${url}: HTTP ${response.status}`)
+        const payload = parseDiagramPayload(await response.json())
+        this.applyPayload(payload, options)
+        return payload
+    }
+
+    // ---- 导出（SVG / PNG / PDF / 选项） ----
+
+    /** 当前画布的静态 SVG 字符串；可选背景、网格与 XML 声明。 */
+    toSVG(options?: ExportOptions): string {
+        return exportSVG({ toSVG: () => new XMLSerializer().serializeToString(this.svg) }, options)
+    }
+
+    /** 导出 PNG dataURL（经 canvas 光栅化）。 */
+    exportPNG(options?: ExportOptions): Promise<string> {
+        return exportPNG({ toSVG: () => new XMLSerializer().serializeToString(this.svg) }, options)
+    }
+
+    /** 导出单页 PDF 字节（JPEG 图像 XObject，无第三方依赖）。 */
+    exportPDF(options?: ExportOptions) {
+        return exportPDF({ toSVG: () => new XMLSerializer().serializeToString(this.svg) }, options)
+    }
+
+    downloadSVG(filename = 'go-diagram.svg', options?: ExportOptions) {
+        downloadBlob(new Blob([this.toSVG(options)], { type: 'image/svg+xml;charset=utf-8' }), filename)
+    }
+
+    async downloadPNG(filename = 'go-diagram.png', options?: ExportOptions) {
+        downloadBlob(await this.exportPNG(options), filename)
+    }
+
+    async downloadPDF(filename = 'go-diagram.pdf', options?: ExportOptions) {
+        const { bytes } = await this.exportPDF(options)
+        downloadBlob(bytes, filename, 'application/pdf')
+    }
+
+    private applyPayload(payload: DiagramPayload, options: LoadOptions & { applyLayout?: boolean } = {}) {
+        this.load(payload.data)
+        if (options.applyView !== false && payload.view) this.setView(payload.view)
+        if (options.applyLayout !== false) {
+            const name = options.layout ?? payload.layout ?? payload.view?.layout
+            if (name) this.layout(name, options.layoutOptions ?? payload.layoutOptions)
+        }
+        if (options.fit !== false) this.fit()
+        else this.render()
+    }
+}

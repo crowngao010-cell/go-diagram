@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "savedAt": "2026-12-18T08:00:00.000Z",
+  "name": "完整快照示例",
+  "view": { "scale": 1.25, "offset": { "x": 30, "y": -20 }, "layout": "grid" },
+  "data": {
+    "nodes": [
+      { "id": "a", "x": 100, "y": 100, "width": 140, "height": 60, "text": "A" },
+      { "id": "b", "x": 320, "y": 100, "width": 140, "height": 60, "text": "B" }
+    ],
+    "links": [{ "id": "ab", "from": "a", "to": "b", "arrow": "end" }],
+    "groups": [{ "id": "g", "label": "快照组合", "nodes": ["a", "b"], "padding": 18, "bounds": { "x": 82, "y": 82, "width": 396, "height": 96 } }]
+  }
+}

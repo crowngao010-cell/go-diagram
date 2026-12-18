@@ -1,0 +1,9 @@
+{
+  "name": "脏数据：组合 parent 成环",
+  "nodes": [{ "id": "a", "x": 0, "y": 0 }, { "id": "b", "x": 200, "y": 0 }],
+  "links": [],
+  "groups": [
+    { "id": "g1", "nodes": ["a"], "parent": "g2" },
+    { "id": "g2", "nodes": ["b"], "parent": "g1" }
+  ]
+}

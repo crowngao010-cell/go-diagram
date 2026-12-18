@@ -1,0 +1,44 @@
+{
+    "name": "go-diagram",
+    "version": "1.0.0",
+    "type": "module",
+    "license": "MIT",
+    "description": "基于 TypeScript、MVVM 与 SVG 的可扩展交互式图编辑器",
+    "types": "./dist/index.d.ts",
+    "files": [
+        "dist",
+        "README.md"
+    ],
+    "scripts": {
+        "build": "tsc",
+        "dev": "vite",
+        "test": "tsc --noEmit",
+        "test:unit": "node scripts/run-tests.mjs",
+        "bench": "node scripts/run-tests.mjs tests/bench.ts",
+        "gen:data": "node scripts/gen-test-data.mjs",
+        "icons:sync": "node scripts/sync-icons.mjs"
+    },
+    "devDependencies": {
+        "typescript": "^5.6.3",
+        "vite": "^6.0.0"
+    },
+    "iconSources": {
+        "default": "iconify",
+        "iconify": {
+            "browse": "https://icones.js.org/",
+            "api": "https://api.iconify.design",
+            "output": "public/data/iconify.json",
+            "defaultPrefix": "mdi",
+            "sets": {
+                "mdi": ["github", "rocket-launch-outline", "language-typescript", "api", "database-cog-outline", "test-tube", "monitor-eye", "flag-checkered", "source-branch", "cloud-upload-outline"],
+                "logos": ["vitejs", "typescript-icon", "nodejs-icon", "github-icon"],
+                "carbon": ["deploy", "cloud-service-management", "chart-line", "checkbox-checked-filled"]
+            }
+        },
+        "iconfont": {
+            "browse": "https://www.iconfont.cn/",
+            "mode": "symbol / font-class",
+            "viewBox": "0 0 1024 1024"
+        }
+    }
+}

@@ -1,0 +1,452 @@
+{
+  "name": "微服务架构全景（复杂远程示例）",
+  "version": "1.0.0",
+  "description": "演示第三方图标、复杂内容节点、连线路由、嵌套组合折叠、主题与线型组合的远程数据集；新增长文本换行节点用于文本自适应回归",
+  "layout": "layered",
+  "layoutOptions": {
+    "spacing": 52,
+    "iterations": 8,
+    "direction": "horizontal"
+  },
+  "theme": "ocean",
+  "route": "orthogonal",
+  "view": {
+    "scale": 0.9,
+    "offset": {
+      "x": 20,
+      "y": 20
+    }
+  },
+  "diagram": {
+    "nodes": [
+      {
+        "id": "client",
+        "x": 0,
+        "y": 0,
+        "width": 150,
+        "height": 64,
+        "text": "Web / 移动端",
+        "shape": "stadium",
+        "fill": "#0f172a",
+        "icon": {
+          "name": "mdi:monitor-eye",
+          "size": 20,
+          "color": "#7dd3fc"
+        }
+      },
+      {
+        "id": "cdn",
+        "x": 0,
+        "y": 0,
+        "width": 140,
+        "height": 60,
+        "text": "CDN 边缘",
+        "shape": "parallelogram",
+        "fill": "#0891b2"
+      },
+      {
+        "id": "gateway",
+        "x": 0,
+        "y": 0,
+        "width": 190,
+        "height": 96,
+        "shape": "rounded",
+        "fill": "#1e293b",
+        "autoSize": true,
+        "contentPadding": 12,
+        "contents": [
+          {
+            "type": "text",
+            "value": "API 网关",
+            "fontSize": 14,
+            "color": "#f8fafc"
+          },
+          {
+            "type": "progress",
+            "progress": 86,
+            "color": "#38bdf8"
+          },
+          {
+            "type": "badge",
+            "value": "限流中",
+            "background": "#f59e0b"
+          },
+          {
+            "type": "divider"
+          },
+          {
+            "type": "button",
+            "value": "扩容",
+            "action": "deploy"
+          }
+        ]
+      },
+      {
+        "id": "auth",
+        "x": 0,
+        "y": 0,
+        "width": 140,
+        "height": 60,
+        "text": "认证中心",
+        "shape": "hexagon",
+        "fill": "#7c3aed",
+        "icon": {
+          "name": "mdi:shield-key",
+          "size": 18
+        }
+      },
+      {
+        "id": "order",
+        "x": 0,
+        "y": 0,
+        "width": 150,
+        "height": 64,
+        "text": "订单服务",
+        "shape": "rect",
+        "fill": "#2563eb",
+        "icon": {
+          "name": "mdi:cart-outline",
+          "size": 18
+        }
+      },
+      {
+        "id": "pay",
+        "x": 0,
+        "y": 0,
+        "width": 150,
+        "height": 64,
+        "text": "支付服务",
+        "shape": "rect",
+        "fill": "#2563eb"
+      },
+      {
+        "id": "inventory",
+        "x": 0,
+        "y": 0,
+        "width": 150,
+        "height": 64,
+        "text": "库存服务",
+        "shape": "rect",
+        "fill": "#2563eb"
+      },
+      {
+        "id": "mq",
+        "x": 0,
+        "y": 0,
+        "width": 140,
+        "height": 60,
+        "text": "消息队列",
+        "shape": "diamond",
+        "fill": "#f59e0b"
+      },
+      {
+        "id": "cache",
+        "x": 0,
+        "y": 0,
+        "width": 140,
+        "height": 60,
+        "text": "Redis 缓存",
+        "shape": "ellipse",
+        "fill": "#dc2626"
+      },
+      {
+        "id": "db",
+        "x": 0,
+        "y": 0,
+        "width": 140,
+        "height": 60,
+        "text": "主数据库",
+        "shape": "circle",
+        "fill": "#16a34a"
+      },
+      {
+        "id": "warehouse",
+        "x": 0,
+        "y": 0,
+        "width": 150,
+        "height": 64,
+        "text": "数据仓库",
+        "shape": "hexagon",
+        "fill": "#475569",
+        "textWrap": "ellipsis"
+      },
+      {
+        "id": "monitor",
+        "x": 0,
+        "y": 0,
+        "width": 150,
+        "height": 64,
+        "text": "监控告警平台",
+        "shape": "rounded",
+        "fill": "#0f172a",
+        "textWrap": "wrap"
+      },
+      {
+        "id": "audit",
+        "x": 1180,
+        "y": 560,
+        "width": 180,
+        "height": 92,
+        "text": "审计与合规日志：记录全链路关键操作并提供可追溯证据",
+        "shape": "rounded",
+        "fill": "#1e293b",
+        "stroke": "#a78bfa",
+        "textColor": "#e9d5ff",
+        "textWrap": "wrap",
+        "ariaLabel": "审计与合规日志节点",
+        "icon": {
+          "name": "mdi:file-document-check-outline",
+          "size": 20,
+          "color": "#c4b5fd"
+        }
+      },
+      {
+        "id": "logo",
+        "x": 0,
+        "y": 0,
+        "width": 160,
+        "height": 90,
+        "shape": "stadium",
+        "image": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='90'><rect width='160' height='90' fill='%2306b6d4'/><circle cx='80' cy='45' r='26' fill='%23ffffff'/></svg>",
+        "imageFit": "cover",
+        "text": "品牌图"
+      }
+    ],
+    "links": [
+      {
+        "id": "e01",
+        "from": "client",
+        "to": "cdn",
+        "arrow": "end",
+        "lineType": "solid",
+        "route": "straight",
+        "label": "静态资源"
+      },
+      {
+        "id": "e02",
+        "from": "cdn",
+        "to": "gateway",
+        "arrow": "end",
+        "lineType": "dashed",
+        "route": "bezier",
+        "label": "回源",
+        "animation": "flow"
+      },
+      {
+        "id": "e03",
+        "from": "gateway",
+        "to": "auth",
+        "arrow": "end",
+        "lineType": "dotted",
+        "route": "orthogonal",
+        "label": "鉴权"
+      },
+      {
+        "id": "e04",
+        "from": "gateway",
+        "to": "order",
+        "arrow": "end",
+        "lineType": "double",
+        "route": "orthogonal",
+        "label": "下单"
+      },
+      {
+        "id": "e05",
+        "from": "gateway",
+        "to": "pay",
+        "arrow": "end",
+        "lineType": "double-dashed",
+        "route": "avoid"
+      },
+      {
+        "id": "e06",
+        "from": "gateway",
+        "to": "inventory",
+        "arrow": "end",
+        "lineType": "dash-dot",
+        "route": "avoid"
+      },
+      {
+        "id": "e07",
+        "from": "order",
+        "to": "mq",
+        "arrow": "end",
+        "lineType": "long-dash",
+        "animation": "comet",
+        "label": "事件"
+      },
+      {
+        "id": "e08",
+        "from": "pay",
+        "to": "mq",
+        "arrow": "end",
+        "lineType": "solid"
+      },
+      {
+        "id": "e09",
+        "from": "inventory",
+        "to": "mq",
+        "arrow": "end",
+        "lineType": "solid"
+      },
+      {
+        "id": "e10",
+        "from": "order",
+        "to": "cache",
+        "arrow": "both",
+        "lineType": "double-dotted",
+        "label": "热点缓存"
+      },
+      {
+        "id": "e11",
+        "from": "order",
+        "to": "db",
+        "arrow": "end",
+        "lineType": "triple"
+      },
+      {
+        "id": "e12",
+        "from": "pay",
+        "to": "db",
+        "arrow": "end",
+        "lineType": "railroad"
+      },
+      {
+        "id": "e13",
+        "from": "mq",
+        "to": "warehouse",
+        "arrow": "end",
+        "lineType": "double-dash-dot",
+        "label": "ETL"
+      },
+      {
+        "id": "e14",
+        "from": "db",
+        "to": "warehouse",
+        "arrow": "end",
+        "lineType": "dashed"
+      },
+      {
+        "id": "e15",
+        "from": "gateway",
+        "to": "monitor",
+        "arrow": "end",
+        "lineType": "dotted",
+        "label": "指标"
+      },
+      {
+        "id": "e16",
+        "from": "mq",
+        "to": "monitor",
+        "arrow": "end",
+        "lineType": "dotted"
+      },
+      {
+        "id": "e17",
+        "from": "logo",
+        "to": "cdn",
+        "arrow": "end",
+        "lineType": "solid",
+        "label": "品牌素材"
+      }
+    ],
+    "groups": [
+      {
+        "id": "g-entry",
+        "label": "接入层",
+        "nodes": [
+          "client",
+          "cdn",
+          "gateway"
+        ],
+        "padding": 20
+      },
+      {
+        "id": "g-services",
+        "label": "业务服务",
+        "nodes": [
+          "auth",
+          "order",
+          "pay",
+          "inventory"
+        ],
+        "padding": 20,
+        "parent": "g-entry"
+      },
+      {
+        "id": "g-storage",
+        "label": "存储与消息",
+        "nodes": [
+          "mq",
+          "cache",
+          "db",
+          "warehouse"
+        ],
+        "padding": 18,
+        "collapsed": true
+      },
+      {
+        "id": "g-ops",
+        "label": "运维与素材",
+        "nodes": [
+          "monitor",
+          "logo"
+        ],
+        "padding": 16
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "TC-ARCH-01",
+      "title": "远程加载复杂架构图",
+      "kind": "load",
+      "expect": "14 节点 / 17 连线 / 4 组合"
+    },
+    {
+      "id": "TC-ARCH-02",
+      "title": "主题切换 ocean → dark",
+      "kind": "theme"
+    },
+    {
+      "id": "TC-ARCH-03",
+      "title": "正交 / 贝塞尔 / 绕行路由",
+      "kind": "route"
+    },
+    {
+      "id": "TC-ARCH-04",
+      "title": "折叠组合连线重映射",
+      "kind": "group"
+    },
+    {
+      "id": "TC-ARCH-05",
+      "title": "线型库 11 种全覆盖",
+      "kind": "lineStyle"
+    },
+    {
+      "id": "TC-ARCH-06",
+      "title": "复杂内容节点自适应",
+      "kind": "content"
+    },
+    {
+      "id": "TC-ARCH-07",
+      "title": "长文本换行与省略",
+      "kind": "text"
+    },
+    {
+      "id": "TC-ARCH-08",
+      "title": "5000 节点视口裁剪",
+      "kind": "performance"
+    },
+    {
+      "id": "TC-ARCH-09",
+      "title": "快照保存与恢复",
+      "kind": "persistence"
+    },
+    {
+      "id": "TC-ARCH-10",
+      "title": "PNG / PDF 导出",
+      "kind": "export"
+    }
+  ]
+}
