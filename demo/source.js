@@ -4,8 +4,9 @@
 // 文件项：{ path: 站点根相对路径, label: 分类标签, note?: 说明, lang: javascript | typescript | asset }
 
 const COMMON = [
-  { path: 'demo/kit.js', label: '通用框架', note: '导航、基础功能、视图工具栏、Overview、主题、右键菜单' },
+  { path: 'demo/kit.js', label: '通用框架', note: '导航、基础功能、视图工具栏（含网格开关）、Overview、主题、右键菜单' },
   { path: 'demo/data.js', label: '演示数据', note: '共享演示数据与图标初始化' },
+  { path: 'src/view/grid.ts', label: '画布网格', note: '背景网格配置、缩放 LOD 与 CSS 背景层绘制' },
   { path: 'demo/demo.css', label: '样式', note: '演示站共享样式与深浅主题变量' }
 ]
 

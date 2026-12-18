@@ -36,7 +36,7 @@ suite('演示站源码查看器', () => {
   test('通用框架 / 数据 / 样式与页面 HTML 在每页都出现', () => {
     for (const page of PAGES) {
       const paths = sourceFiles(page).map(f => f.path)
-      for (const common of ['demo/kit.js', 'demo/data.js', 'demo/demo.css']) ok(paths.includes(common), `${page} 缺少 ${common}`)
+      for (const common of ['demo/kit.js', 'demo/data.js', 'src/view/grid.ts', 'demo/demo.css']) ok(paths.includes(common), `${page} 缺少 ${common}`)
       ok(paths.includes(page === 'hub' ? 'index.html' : `pages/${page}.html`), `${page} 缺少页面 HTML`)
     }
   })

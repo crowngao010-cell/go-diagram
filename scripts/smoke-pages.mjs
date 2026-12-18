@@ -126,5 +126,36 @@ const layoutPass = ls.initial.layout === 'tree' && ls.initial.active === 'tree' 
   ls.switched.layout === 'grid' && ls.switched.active === 'grid' &&
   ls.restored.layout === 'tree' && ls.restored.active === 'tree' && ls.errors.length === 0
 console.log(layoutPass ? 'PASS' : 'FAIL', '布局页默认 Tree 与恢复默认', JSON.stringify(ls))
+
+// ---- 画布背景网格：默认显示、开关可用、随缩放同步、导出一致 ----
+await send('Runtime.evaluate', { expression: `localStorage.removeItem('go-diagram:demo:grid')` })
+await send('Page.navigate', { url: 'http://127.0.0.1:5173/pages/layouts.html' })
+await new Promise(r => setTimeout(r, 2200))
+const gridRes = await send('Runtime.evaluate', {
+  expression: `(()=>{
+    const d = window.__gdDiagram
+    const svg = document.querySelector('#diagram svg')
+    const snap = () => ({
+      enabled: d.grid.enabled,
+      bg: svg.style.backgroundImage.includes('linear-gradient'),
+      size: svg.style.backgroundSize,
+      pos: svg.style.backgroundPosition,
+      btn: document.querySelector('[data-view="grid"]').classList.contains('active'),
+      pattern: !!document.querySelector('#diagram defs #go-diagram-grid'),
+      exportGrid: d.toSVG().includes('data-export-grid="true"')
+    })
+    const before = snap()
+    document.querySelector('[data-view="grid"]').click(); const off = snap()
+    document.querySelector('[data-view="grid"]').click(); const on = snap()
+    d.zoomBy(1.5); const zoom = snap()
+    const aligned = Math.abs(parseFloat(zoom.pos) - d.view.offset.x) < 0.01
+    return JSON.stringify({ before, off, on, zoom, aligned, errors: window.__gdErrors || [] })
+  })()`, returnByValue: true })
+const gr = JSON.parse(gridRes.result.result.value)
+const gridPass = gr.before.enabled && gr.before.bg && gr.before.btn && gr.before.pattern && gr.before.exportGrid &&
+  !gr.off.enabled && !gr.off.bg && !gr.off.btn && !gr.off.exportGrid &&
+  gr.on.enabled && gr.on.bg && gr.on.btn && gr.on.exportGrid &&
+  gr.zoom.size !== gr.before.size && gr.zoom.bg && gr.aligned && gr.errors.length === 0
+console.log(gridPass ? 'PASS' : 'FAIL', '画布背景网格显示 / 开关 / 缩放同步', JSON.stringify(gr))
 console.log('CDP errors:', errors.length ? errors.join(' | ').slice(0, 300) : 'none')
 ws.close()

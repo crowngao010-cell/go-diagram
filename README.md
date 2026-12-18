@@ -10,7 +10,7 @@
 
 | 版本 | 技术栈 | 测试 | 运行时依赖 | 默认主题 |
 |:---:|:---:|:---:|:---:|:---:|
-| **v1.0.0** | TypeScript · SVG | **219 / 219 PASS** | **0** | 浅色（可切换） |
+| **v1.0.0** | TypeScript · SVG | **225 / 225 PASS** | **0** | 浅色（可切换） |
 
 > [!NOTE]
 > **v1.0 已完成**：工程化地基（schema 校验 / 增量历史 / 测试体系）、渲染与规模化（增量渲染 / 视口裁剪 / 连线路由 / 主题）、交互与可达性（PointerEvent / 对齐 / 键盘 / 导出增强）、生态与插件化（统一 `Registry<T>` / 插件机制 / 渲染器与工具注册 / React · Vue 适配）。
@@ -36,13 +36,13 @@
 
 | 维度 | 能力 |
 |---|---|
-| 渲染 | 增量 DOM diff · 视口裁剪 · 6 种布局 · 11 种线型 · 4 种路由 |
+| 渲染 | 增量 DOM diff · 视口裁剪 · 画布背景网格 · 6 种布局 · 11 种线型 · 4 种路由 |
 | 节点 | 10 种形状 + 自定义 path · 9 类内容项 · 35 内置图标 + Iconify / iconfont |
 | 动画 | 21 种内置动画 · 连线数据流动 · 布局过渡 · 增删入场 / 出场 |
 | 编辑 | 框选 / 多选 · 建连校验 · 复制粘贴 · 撤销重做 · 参考线吸附 · 键盘 / ARIA |
 | 组合 | 嵌套组合 · 展开 / 收起 · 组内约束与布局 · 连线重映射 |
 | 生态 | 10 套 `Registry<T>` · `installPlugin()` · React / Vue 适配 · 插件文档站与演练场 |
-| 工程 | schema 校验与迁移 · 增量历史 · 219 条用例 · 500 节点基准 · SVG / PNG / PDF 导出 |
+| 工程 | schema 校验与迁移 · 增量历史 · 225 条用例 · 500 节点基准 · SVG / PNG / PDF 导出 |
 
 ## 当前能力
 
@@ -69,7 +69,7 @@
 
 ### 工程与生态
 
-- **v0.5 工程地基**：`validateDiagram()` / `assertValidDiagram()` / `migratePayload()` 统一校验与旧字段迁移；`History` 用实体级增量补丁替代全量快照（手势级 `pending` 语义）；`tests/` 下 219 条用例含 DOM mock 与 `scripts/run-tests.mjs` 一键 runner
+- **v0.5 工程地基**：`validateDiagram()` / `assertValidDiagram()` / `migratePayload()` 统一校验与旧字段迁移；`History` 用实体级增量补丁替代全量快照（手势级 `pending` 语义）；`tests/` 下 225 条用例含 DOM mock 与 `scripts/run-tests.mjs` 一键 runner
 - **v0.6 渲染与规模化**：`DiagramRenderer` 增量渲染（按 id + signature diff 复用 DOM）、视口裁剪与 `RenderStats`、`routers` 4 种连线路由、4 款主题 token、`textWrap` 三模式与复杂内容自适应
 - **v0.7 交互与可达性**：PointerEvent 统一鼠标/触屏与双指缩放（已修复原型 getter 丢坐标问题）、网格吸附与参考线、包围盒相交框选、键盘方向键 / 焦点环 / ARIA、SVG·PNG·PDF 导出增强
 - **v1.0 生态**：统一 `Registry<T>` 基类覆盖 10 套注册表、`installPlugin()` / `createPlugin()` 插件机制、`renderers` / `tools` 自定义渲染器与工具、`createAdapter()` / `createReactComponent()` / `createVueComponent()` 框架适配
@@ -79,7 +79,7 @@
 ### 布局与演示
 
 - **布局层**：6 种内置可插拔布局（新增 `ConcentricLayout` 同心圆） —— `GridLayout`、`CircularLayout`、`TreeLayout`、`LayeredDigraphLayout`、`ForceDirectedLayout`；分层算法无递归，支持 DAG 与反馈环，`direction` 可切换横向/纵向；`GridLayout` 按列最大宽度 / 行最大高度统一网格并在单元格内居中，节点尺寸不一也不会重叠，可用 `columns` 指定列数。**自定义布局**：`layouts` 注册表支持函数 / Layout 对象 / `registerAs` 三种方式注册，`diagram.layout('名称')` 或 `applyLayout()` 按名称应用（详见 [自定义布局](#自定义布局)）
-- **演示站（本轮）**：`index.html` 为分类导航首页，`pages/*.html` 按功能拆成 7 个独立展示页，共享 `demo/kit.js` 提供的**保存 / 加载 / 恢复默认**、**视图工具栏**（放大 / 缩小 / 恢复 / 全屏）、**Overview 鹰眼**、**深浅主题（默认浅色，持久化）**与**查看源码**（按 JavaScript / TypeScript 两类分组浏览相关模块原始代码）；`dnd` 页支持左侧**预置节点拖放**创建节点与自动建连，`bench` 页加载 **500 节点基准数据**并实测耗时与交互自检（详见 [演示站](#演示站按功能分类)）
+- **演示站（本轮）**：`index.html` 为分类导航首页，`pages/*.html` 按功能拆成 7 个独立展示页，共享 `demo/kit.js` 提供的**保存 / 加载 / 恢复默认**、**视图工具栏**（放大 / 缩小 / 恢复 / 全屏 / 网格开关）、**画布背景网格**、**Overview 鹰眼**、**深浅主题（默认浅色，持久化）**与**查看源码**（按 JavaScript / TypeScript 两类分组浏览相关模块原始代码）；`dnd` 页支持左侧**预置节点拖放**创建节点与自动建连，`bench` 页加载 **500 节点基准数据**并实测耗时与交互自检（详见 [演示站](#演示站按功能分类)）
 - **原单页演示**：混合形状节点的研发部署流程图（含两个带进度条 / 徽章 / 可点击「部署」按钮的复杂服务器节点，以及一个内联 SVG 自定义图片节点），内置两个组合（研发阶段 / 服务集群），可切换 8 种布局（含螺旋 / 蛇形 / 深度同心圆三种自定义示例）、11 种连线线型、方向、连线动画、节点动画、入场/出场动画，并演示追加/删除节点；首屏默认加载 `public/data/iconify.json`（`yarn icons:sync` 同步自 icones.js.org）并把节点图标替换为 Iconify 图标，工具栏可切换 Iconify / 内置 / iconfont 三种图标源、跳转 icones.js.org 挑选图标、按名称在线加载任意图标、用节点模板生成图标节点；「远程加载 JSON / 保存数据 / 恢复保存 / 导出 JSON」四个按钮演示数据闭环，远程数据为 `public/data/testcase-flow.json`（9 节点 / 10 连线 / 3 组合 / 5 条模拟测试用例）；支持 `?layout=grid` 等查询参数直接指定初始布局
 
 ---
@@ -118,7 +118,7 @@ yarn dev
 |---|---|
 | `yarn build` | tsc 编译，产物输出到 `dist/` |
 | `yarn test` | `tsc --noEmit` 类型检查 |
-| `yarn test:unit` | 全量单元 / 渲染 / 交互断言（219 条，输出 PASS / FAIL 计数） |
+| `yarn test:unit` | 全量单元 / 渲染 / 交互断言（225 条，输出 PASS / FAIL 计数） |
 | `yarn bench` | 500 节点性能基准（渲染 / 布局 / 历史 / 交互 / 快照 / Overview） |
 | `yarn gen:data` | 重新生成 100 / 500 / 1000 / 5000 节点基准数据 |
 | `yarn smoke:docs` | Chrome CDP 端到端校验插件文档站（需 9222 调试端口） |
@@ -502,6 +502,7 @@ src/
 │   ├── linkRenderer.ts         连线 / 流动线 / 标签 / 点击命中区
 │   ├── DiagramRenderer.ts      增量渲染、图层、视口裁剪、覆盖层与 RenderStats
 │   ├── overview.ts             Overview 鹰眼小窗口组件
+│   ├── grid.ts                 画布背景网格配置、缩放 LOD 与 CSS 背景层绘制
 │   ├── registry.ts             自定义渲染器 / 交互工具注册表
 │   └── textLayout.ts            文本换行与省略号
 ├── icon/
@@ -537,10 +538,11 @@ index.html                      演示站导航首页
 pages/*.html                    7 个按功能分类的演示页
 demo/                           演示站共享样式、数据、预置节点、源码查看器（source.js + source.css）与各页脚本
 docs/                           插件文档站（7 章文档 + 演练场 + 4 个示例插件）
-tests/                          219 条用例、DOM mock、测试数据与 500 节点基准脚本
+tests/                          225 条用例、DOM mock、测试数据与 500 节点基准脚本
 scripts/sync-icons.mjs          同步 icones.js.org 图标集到 public/data（yarn icons:sync）
 scripts/gen-test-data.mjs       确定性生成 100/500/1000/5000 节点基准数据
 scripts/run-tests.mjs           esbuild 打包测试入口后由 Node 执行
+scripts/smoke-pages.mjs         Chrome CDP 逐页校验演示站与交互自检
 scripts/smoke-docs.mjs          Chrome CDP 校验文档站与演练场
 public/data/*.json              图标集、模拟用例、架构流程与基准数据
 package.json                    scripts 与 iconSources 默认配置
@@ -605,7 +607,7 @@ package.json                    scripts 与 iconSources 默认配置
 
 ### v0.5 — 工程化地基（已完成）
 
-- [x] **测试体系**：`tests/harness.ts` 轻量断言 + DOM mock，`scripts/run-tests.mjs` 用 esbuild 打包后 Node 执行；219 条用例覆盖 schema / 增量历史 / ViewModel / 布局 / 注册表 / 主题 / 路由 / 增量渲染 / 组合 / 交互 / 导出 / 适配 / 持久化 / 数据集 / 视图工具
+- [x] **测试体系**：`tests/harness.ts` 轻量断言 + DOM mock，`scripts/run-tests.mjs` 用 esbuild 打包后 Node 执行；225 条用例覆盖 schema / 增量历史 / ViewModel / 布局 / 注册表 / 主题 / 路由 / 增量渲染 / 组合 / 交互 / 导出 / 适配 / 持久化 / 数据集 / 视图工具
 - [x] **schema 校验与版本迁移**：`validateDiagram()` / `diagramErrors()` / `assertValidDiagram()`、`validateSnapshot()`、`migratePayload()`；`load` / `restore` / `loadFromURL` 统一走校验，脏数据被拒绝且不改动当前画布
 - [x] **撤销重做增量历史**：`History` 按实体 id 序列化并计算 diff 补丁，支持手势级 pending、undo / redo / reset 与 `HistoryStats` 内存统计
 - [x] **版本与发布准备**：`package.json` 版本、`types` / `files` 字段与完整脚本集
@@ -639,7 +641,8 @@ package.json                    scripts 与 iconSources 默认配置
 - [x] **组合展开 / 收起**：`setGroupCollapsed()` / `toggleGroup()` / `visibleGraph()`，双击组合标题或折叠卡片、右键菜单与演示页按钮三种入口；收起时缩为紧凑卡片并居中，展开恢复原外框与成员；折叠状态随快照保存
 - [x] **同心圆布局**：`ConcentricLayout`（注册名 `concentric`），`ringBy: depth | degree | group | even`、`spacing` / `maxPerRing` / `startAngle` / `center` / `sort`；环半径按节点数与尺寸自适应，相邻环错开半步；附 6 条单元测试与演示案例数据
 - [x] **多页面演示站**：`index.html` 导航 + `pages/{layouts,nodes,links,groups,dnd,data,bench}.html`，每页共享保存 / 加载 / 恢复默认、视图工具栏、Overview、深浅主题
-- [x] **视图工具栏**：悬浮胶囊（全屏 / 放大 / 缩小 / 恢复），基于 `zoomBy()` / `fit()` / `requestFullscreen()`，见 [视图工具栏与 Overview](#视图工具栏与-overview)
+- [x] **视图工具栏**：悬浮胶囊（全屏 / 放大 / 缩小 / 恢复 / 网格开关），基于 `zoomBy()` / `fit()` / `requestFullscreen()` / `setGrid()`，见 [视图工具栏与 Overview](#视图工具栏与-overview)
+- [x] **画布背景网格**：`src/view/grid.ts` + `Diagram.setGrid()`，CSS 背景层随平移缩放同步、按 2 的幂做密度 LOD，主题 token 提供默认值，导出 SVG / PNG / PDF 保持一致，详见 [画布背景网格](#画布背景网格)
 - [x] **Overview 鹰眼**：`src/view/overview.ts` 独立组件，缩略节点 + 视口框 + 点击 / 拖动定位，`onViewChange()` 驱动一帧合并刷新
 - [x] **深浅主题**：默认浅色，`localStorage` 持久化，切换不改动数据
 - [x] **预置节点拖放编排**：`demo/presets.js` 7 种预置节点，HTML5 拖放创建节点、拖到已有节点自动建连
@@ -707,7 +710,7 @@ package.json                    scripts 与 iconSources 默认配置
 | `/pages/data.html` | 远程加载三种 JSON、快照保存 / 恢复 / 清除、导出 JSON / SVG / PNG / PDF |
 | `/pages/bench.html` | 100/500/1000/5000 基准切换、20 次重绘 / 布局 / 增量历史计时与交互流程自检 |
 
-每页顶部都有 **保存数据 / 加载数据 / 恢复默认**（按页面隔离的 localStorage key）、**查看源码** 与浅色 / 深色主题切换；画布左上角是视图工具栏，右下角是 Overview 鹰眼。导航栏与首页均可进入 [插件文档站](#插件文档站)。
+每页顶部都有 **保存数据 / 加载数据 / 恢复默认**（按页面隔离的 localStorage key）、**查看源码** 与浅色 / 深色主题切换；画布左上角是视图工具栏（含**网格显示开关**，状态持久化），右下角是 Overview 鹰眼。浅色主题默认显示淡灰网格，见 [画布背景网格](#画布背景网格)。导航栏与首页均可进入 [插件文档站](#插件文档站)。
 
 ### 查看源码
 
@@ -770,6 +773,27 @@ overview.refresh(); overview.destroy()
 ```
 
 `Overview` 使用 `requestAnimationFrame` 合并刷新，节点按世界包围盒等比缩放绘制；点击或拖动缩略图会把主画布视口中心定位到该处。
+
+### 画布背景网格
+
+```ts
+diagram.setGrid(false)                              // 隐藏网格（布尔值等价于只改 enabled）
+diagram.setGrid(true)                               // 显示网格
+diagram.setGrid({ enabled: true, size: 24, color: '#dbeafe', minScreenStep: 16 })
+diagram.grid                                        // 当前生效的解析结果（含主题默认值）
+diagram.setGrid({})                                 // 清除实例覆盖，重新跟随主题
+```
+
+| 配置 | 说明 |
+|---|---|
+| `enabled` | 是否显示；省略时取主题的 `canvas.grid` |
+| `size` | 世界坐标格距，默认取 `canvas.gridSize`（20），限制在 4–200 |
+| `color` | 网格线颜色，默认取 `canvas.gridColor` |
+| `minScreenStep` / `maxScreenStep` | 屏幕格距下限 / 上限（默认 14 / 72），缩放过密时按 2 倍合并、过疏时按 2 倍细分 |
+
+网格绘制在 SVG 根节点的 CSS 背景层（`linear-gradient` × 2），`background-size` 与 `background-position` 每帧跟随 `scale` / `offset` 更新，因此**与世界坐标同相位**、不进入 SVG 子元素树、不拦截指针、不增加增量渲染的 diff 负担。倍率始终是 2 的整数次幂，网格线不会与吸附网格错相。
+
+主题 token 提供默认（`light` / `dark` / `ocean` 默认开启，`high-contrast` 默认关闭），实例覆盖一旦设置即优先；`defs` 中常驻 `go-diagram-grid` pattern，`toSVG()` / `exportPNG()` / `exportPDF()` 按当前网格开关注入 `data-export-grid` 图层，导出的静态图与画布观感一致。演示站视图工具栏的网格按钮把选择写入 `go-diagram:demo:grid` 持久化。
 
 ## 同心圆布局
 
