@@ -73,14 +73,62 @@ code.inline { background: var(--panel-2); border: 1px solid var(--border); borde
 .doc-search-results .sr-snippet { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
 
 .doc-layout { flex: 1; min-height: 0; display: flex; }
+/* 左侧导航：品牌区 + 可折叠分组 + 当前位置指示条 */
 .doc-sidebar {
-  width: 210px; flex: none; overflow: auto; padding: 12px 10px;
+  width: 232px; flex: none; overflow: auto; padding: 0 10px 16px;
   background: var(--panel); border-right: 1px solid var(--border);
 }
-.doc-sidebar h4 { margin: 12px 8px 6px; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-.doc-sidebar a { display: block; padding: 6px 8px; border-radius: 6px; font-size: 12px; color: var(--text); text-decoration: none; }
-.doc-sidebar a:hover { background: var(--panel-2); }
-.doc-sidebar a.active { background: var(--accent-soft); color: var(--accent); font-weight: bold; }
+.nav-brand { padding: 16px 8px 12px; margin-bottom: 8px; border-bottom: 1px solid var(--border); }
+.nav-brand-name { font-size: 14px; font-weight: bold; }
+.nav-brand-badge {
+  margin-left: 6px; padding: 1px 7px; border-radius: 10px; font: 10px/1.6 Consolas, monospace;
+  background: var(--accent-soft); color: var(--accent);
+}
+.nav-brand-sub { margin-top: 5px; font-size: 10px; color: var(--muted); }
+.nav-group { margin-bottom: 6px; }
+.nav-group-head {
+  display: flex; align-items: center; gap: 7px; width: 100%; padding: 7px 8px;
+  position: sticky; top: 0; z-index: 2; border: 0; border-radius: 6px;
+  background: var(--panel); color: var(--muted); text-align: left;
+  font-size: 10px; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+}
+.nav-group-head:hover { background: var(--panel-2); color: var(--text); border-color: transparent; }
+.nav-group-label { flex: 1; }
+.nav-group-count {
+  flex: none; padding: 0 6px; border-radius: 8px;
+  font: 10px/1.7 Consolas, monospace; background: var(--panel-2);
+}
+.nav-chevron {
+  flex: none; width: 7px; height: 7px; margin-right: 2px; opacity: .75;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg); transition: transform .18s ease;
+}
+.nav-group.collapsed .nav-chevron { transform: rotate(-45deg); }
+.nav-group.collapsed .nav-group-items { display: none; }
+.doc-sidebar .nav-link {
+  display: flex; align-items: center; gap: 8px; position: relative;
+  padding: 7px 9px 7px 10px; margin: 2px 0; border-radius: 7px;
+  font-size: 12px; color: var(--text); text-decoration: none; white-space: normal;
+  transition: background .15s ease, color .15s ease;
+}
+.doc-sidebar .nav-link::before {
+  content: attr(data-icon); flex: none; width: 14px; text-align: center;
+  font-size: 11px; color: var(--muted); opacity: .9;
+}
+.doc-sidebar .nav-link:hover { background: var(--panel-2); }
+.doc-sidebar .nav-link.active { background: var(--accent-soft); color: var(--accent); font-weight: bold; }
+.doc-sidebar .nav-link.active::before { color: var(--accent); opacity: 1; }
+.doc-sidebar .nav-link.active::after {
+  content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--accent);
+}
+.doc-sidebar .nav-link.external::before { color: var(--accent); }
+.nav-about { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+.nav-about-title {
+  margin: 0 8px 6px; font-size: 10px; color: var(--muted);
+  letter-spacing: .08em; text-transform: uppercase;
+}
+.nav-toggle { display: none; }
 .doc-main { flex: 1; min-width: 0; overflow: auto; padding: 24px 30px 60px; }
 .doc-article { max-width: 860px; }
 .doc-article h1 { font-size: 25px; margin: 0 0 8px; }
@@ -150,7 +198,14 @@ code.inline { background: var(--panel-2); border: 1px solid var(--border); borde
 
 @media (max-width: 900px) {
   .doc-toc { display: none; }
-  .doc-sidebar { width: 160px; }
+  .doc-topbar { padding: 6px 10px; gap: 7px; }
+  .doc-search input { width: 150px; }
+  .doc-sidebar { width: 176px; padding-left: 6px; padding-right: 6px; }
+  .nav-brand { padding: 12px 6px 10px; }
+  .nav-brand-sub { display: none; }
+  .doc-sidebar .nav-link { font-size: 11px; gap: 5px; }
+  .nav-toggle { display: inline-block; }
+  body.nav-hidden .doc-sidebar { display: none; }
   .pg-side { width: 230px; }
 }
 

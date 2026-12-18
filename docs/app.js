@@ -54,17 +54,70 @@ function renderToc(section) {
     `<a href="#${slug(b.text, i)}">${esc(b.text)}</a>`).join('')
 }
 
+// ---- 左侧导航：分组折叠状态（localStorage 持久化），当前章节所在分组始终展开 ----
+const COLLAPSE_KEY = 'go-diagram:docs:nav-collapsed'
+let collapsedGroups = new Set()
+try { collapsedGroups = new Set(JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '[]')) } catch { /* 隐私模式 */ }
+const saveCollapsed = () => {
+  try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...collapsedGroups])) } catch { /* noop */ }
+}
+
+const NAV_ICONS = {
+  overview: '◎', quickstart: '▹', api: '◆', registries: '◇',
+  authoring: '▣', cookbook: '▤', 'best-practices': '▥', playground: '▶'
+}
+
 function renderSidebar(current) {
   const byId = Object.fromEntries(SECTIONS.map(s => [s.id, s]))
-  el('docSidebar').innerHTML = GROUPS.map(group => `
-    <h4>${esc(group.label)}</h4>
-    ${group.items.map(id => {
-      const section = byId[id]
-      const href = section.external ? section.external : `#/${id}`
-      return `<a href="${href}" class="${id === current ? 'active' : ''}">${esc(section.title)}</a>`
-    }).join('')}`).join('') +
-    `<h4>关于</h4><a href="/README.md">项目 README</a><a href="/index.html">返回演示站</a>`
+  const groupOfActive = byId[current]?.group
+  if (groupOfActive && collapsedGroups.has(groupOfActive)) {
+    collapsedGroups.delete(groupOfActive)
+    saveCollapsed()
+  }
+  const chapters = SECTIONS.filter(s => !s.external).length
+  el('docSidebar').innerHTML = `
+    <div class="nav-brand">
+      <span class="nav-brand-name">go-diagram</span><span class="nav-brand-badge">v1.0</span>
+      <div class="nav-brand-sub">插件文档 · ${chapters} 章 · 10 套注册表</div>
+    </div>
+    ${GROUPS.map((group, index) => {
+      const isCollapsed = collapsedGroups.has(group.label)
+      return `<section class="nav-group ${isCollapsed ? 'collapsed' : ''}" data-group="${esc(group.label)}">
+        <button class="nav-group-head" type="button" aria-expanded="${!isCollapsed}" aria-controls="nav-group-${index}">
+          <span class="nav-group-label">${esc(group.label)}</span>
+          <span class="nav-group-count">${group.items.length}</span>
+          <span class="nav-chevron"></span>
+        </button>
+        <div class="nav-group-items" id="nav-group-${index}">
+          ${group.items.map(id => {
+            const section = byId[id]
+            const href = section.external ? section.external : `#/${id}`
+            return `<a href="${href}" class="nav-link ${id === current ? 'active' : ''} ${section.external ? 'external' : ''}" data-icon="${NAV_ICONS[id] ?? '·'}"${id === current ? ' aria-current="page"' : ''}>${esc(section.title)}</a>`
+          }).join('')}
+        </div>
+      </section>`
+    }).join('')}
+    <div class="nav-about">
+      <div class="nav-about-title">关于</div>
+      <a href="/README.md" class="nav-link external" data-icon="↗">项目 README</a>
+      <a href="/index.html" class="nav-link" data-icon="←">返回演示站</a>
+    </div>`
+  el('docSidebar').querySelector('.nav-link.active')?.scrollIntoView({ block: 'nearest' })
 }
+
+// 折叠交互用事件委托，避免 renderSidebar 重建 DOM 后监听丢失
+el('docSidebar').addEventListener('click', event => {
+  const head = event.target.closest('.nav-group-head')
+  if (!head) return
+  const group = head.closest('.nav-group')
+  const collapsed = !group.classList.contains('collapsed')
+  group.classList.toggle('collapsed', collapsed)
+  head.setAttribute('aria-expanded', String(!collapsed))
+  if (collapsed) collapsedGroups.add(group.dataset.group)
+  else collapsedGroups.delete(group.dataset.group)
+  saveCollapsed()
+})
+el('navToggle')?.addEventListener('click', () => document.body.classList.toggle('nav-hidden'))
 
 function render(id) {
   const section = SECTIONS.find(s => s.id === id && !s.external) ?? SECTIONS[0]

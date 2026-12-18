@@ -54,4 +54,49 @@ for (const p of pages) {
   try { value = JSON.parse(res.result.result.value) } catch { value = { raw: res.result } }
   console.log(p.padEnd(9), JSON.stringify(value), errors.length ? `CDP:${errors.join(' | ').slice(0, 300)}` : '')
 }
+
+// ---- 组合展开 / 收起：卡片收紧、可双击展开 / 拖动、展开后边界恢复 ----
+await send('Page.navigate', { url: 'http://127.0.0.1:5173/pages/groups.html' })
+await new Promise(r => setTimeout(r, 2200))
+const groupRes = await send('Runtime.evaluate', {
+  expression: `(()=>{
+    const d = window.__gdDiagram
+    const before = d.viewModel.getGroupBounds('dev')
+    d.setGroupCollapsed('dev', true)
+    const card = document.querySelector('#diagram [data-node-id="dev"]')
+    const rect = card?.querySelector('rect')
+    const folded = { width: Number(rect?.getAttribute('width')), height: Number(rect?.getAttribute('height')),
+      toggle: card?.getAttribute('data-group-toggle'), handle: card?.getAttribute('data-group-handle'),
+      text: card?.querySelector('text')?.textContent }
+    d.setGroupCollapsed('dev', false)
+    const after = d.viewModel.getGroupBounds('dev')
+    return JSON.stringify({ before, folded, after, nodes: document.querySelectorAll('#diagram [data-node-id]').length })
+  })()`, returnByValue: true })
+const gs = JSON.parse(groupRes.result.result.value)
+const groupPass = gs.folded.width < gs.before.width / 2 && gs.folded.height <= 48 &&
+  gs.folded.toggle === 'dev' && gs.folded.handle === 'dev' && gs.folded.text.includes('▸') &&
+  gs.after.width === gs.before.width && gs.after.height === gs.before.height && gs.nodes === 10
+console.log(groupPass ? 'PASS' : 'FAIL', '组合折叠尺寸与展开恢复', JSON.stringify(gs))
+
+// ---- 布局页默认 Tree：首屏、布局切换与「恢复默认」一致 ----
+await send('Page.navigate', { url: 'http://127.0.0.1:5173/pages/layouts.html' })
+await new Promise(r => setTimeout(r, 2200))
+const layoutRes = await send('Runtime.evaluate', {
+  expression: `(()=>{
+    const d = window.__gdDiagram
+    const active = () => document.querySelector('[data-layout].active')?.dataset.layout
+    const initial = { layout: d.currentLayout, active: active(),
+      nodes: document.querySelectorAll('#diagram [data-node-id]').length }
+    document.querySelector('[data-layout="grid"]').click()
+    const switched = { layout: d.currentLayout, active: active() }
+    document.getElementById('resetDefault').click()
+    const restored = { layout: d.currentLayout, active: active() }
+    return JSON.stringify({ initial, switched, restored, errors: window.__gdErrors || [] })
+  })()`, returnByValue: true })
+const ls = JSON.parse(layoutRes.result.result.value)
+const layoutPass = ls.initial.layout === 'tree' && ls.initial.active === 'tree' && ls.initial.nodes > 0 &&
+  ls.switched.layout === 'grid' && ls.switched.active === 'grid' &&
+  ls.restored.layout === 'tree' && ls.restored.active === 'tree' && ls.errors.length === 0
+console.log(layoutPass ? 'PASS' : 'FAIL', '布局页默认 Tree 与恢复默认', JSON.stringify(ls))
+console.log('CDP errors:', errors.length ? errors.join(' | ').slice(0, 300) : 'none')
 ws.close()

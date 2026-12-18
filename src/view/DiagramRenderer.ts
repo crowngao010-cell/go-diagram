@@ -121,6 +121,13 @@ export class DiagramRenderer {
         this.transitions.clear()
     }
 
+    /** 折叠卡片复用组合的展开 / 拖动能力：双击展开、拖动时平移整组。 */
+    private markCollapsedNode(el: SVGGElement, id: string, collapsed: Set<string>) {
+        if (!collapsed.has(id)) return
+        el.setAttribute('data-group-toggle', id)
+        el.setAttribute('data-group-handle', id)
+    }
+
     render(offset: Point, scale: number, overlay?: RenderOverlay, options: RenderOptions = {}) {
         const { transitionMs = 0, entering, exiting, onAction } = options
         const theme = getTheme()
@@ -167,16 +174,17 @@ export class DiagramRenderer {
           defsRebuilt: false, theme: theme.name
         }
 
+        const collapsedIds = new Set(graph.collapsed)
         if (!this.incremental) {
           this.renderFull(offset, scale, overlay, options, {
             theme: theme.name, graphNodes: graph.nodes, drawnNodes, drawnLinks, nodes,
-            centers, obstacles, visibleGroups, entering, exiting, onAction, transitionMs
+            centers, obstacles, visibleGroups, collapsedIds, entering, exiting, onAction, transitionMs
           })
           return
         }
         this.renderIncremental(offset, scale, overlay, options, {
           theme: theme.name, graphNodes: graph.nodes, drawnNodes, drawnLinks, nodes,
-          centers, obstacles, visibleGroups, entering, exiting, onAction, transitionMs
+          centers, obstacles, visibleGroups, collapsedIds, entering, exiting, onAction, transitionMs
         })
     }
 
@@ -205,6 +213,7 @@ export class DiagramRenderer {
             const isSelected = this.vm.selectedNodes.has(node.id)
             const prev = this.visuals.get(node.id)
             const group = renderers.node(root, node, isSelected, this.epoch, { onAction: ctx.onAction })
+            this.markCollapsedNode(group, node.id, ctx.collapsedIds)
             seen.add(node.id)
             const enterName = ctx.entering?.get(node.id)
             if (enterName) this.applyOneShot(group, enterName, node.animationSpeed)
@@ -338,6 +347,7 @@ export class DiagramRenderer {
                 this.stats.createdNodes++
                 nodesDirty = true
             }
+            this.markCollapsedNode(group, node.id, ctx.collapsedIds)
             this.visuals.set(node.id, { group, x: node.x, y: node.y, signature })
             nodeEls.push(group)
             seen.add(node.id)
@@ -511,6 +521,8 @@ type RenderContext = {
   centers: Map<string, Point>
   obstacles: Rect[]
   visibleGroups: Array<import('../model/types').GroupData>
+  /** 已折叠组合 id：其合成节点可双击展开、拖动时平移整组 */
+  collapsedIds: Set<string>
   entering?: Map<string, string>
   exiting?: Map<string, string>
   onAction?: (event: ContentActionEvent) => void

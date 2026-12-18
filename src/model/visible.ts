@@ -8,20 +8,50 @@ export type VisibleGraph = {
   collapsed: string[]
 }
 
-/** 组合折叠后生成的「组合节点」，尺寸取外框边界，便于连线端点按边界求交。 */
+/** 折叠卡片高度固定，宽度按标题自适应，避免继续占满原组合的大块区域。 */
+export const COLLAPSED_NODE_HEIGHT = 48
+const COLLAPSED_MIN_WIDTH = 108
+const COLLAPSED_MAX_WIDTH = 240
+const COLLAPSED_FONT_SIZE = 13
+
+/** 粗略估算文本宽度：中日韩 / 全角字符按字号，其余按 0.62 字号（无需引入视图层依赖）。 */
+function measureText(text: string): number {
+  let width = 0
+  for (const char of text) width += /[\u2e80-\u9fff\uff00-\uffef]/.test(char) ? COLLAPSED_FONT_SIZE : COLLAPSED_FONT_SIZE * 0.62
+  return width
+}
+
+/** 折叠卡片的紧凑尺寸与显示文本：▸ 表示可展开，末尾数字为成员数。 */
+export function collapsedSize(label: string, count: number): { width: number; height: number; text: string } {
+  const text = `▸ ${label} · ${count}`
+  const width = Math.max(COLLAPSED_MIN_WIDTH,
+    Math.min(COLLAPSED_MAX_WIDTH, Math.ceil(measureText(text) + 34)))
+  return { width, height: COLLAPSED_NODE_HEIGHT, text }
+}
+
+/**
+ * 组合折叠后生成的「组合节点」：尺寸收紧为一张紧凑卡片，并居中放在原外框中心。
+ * 组合 bounds 与成员数据都不改动，因此展开时外框与成员原样恢复。
+ */
 export function collapsedNode(group: GroupData, bounds: { x: number; y: number; width: number; height: number }, count: number): NodeData {
+  const { width, height, text } = collapsedSize(group.label ?? group.id, count)
+  const cx = bounds.x + bounds.width / 2
+  const cy = bounds.y + bounds.height / 2
   return {
     id: group.id,
-    x: bounds.x, y: bounds.y,
-    width: Math.max(60, bounds.width), height: Math.max(44, bounds.height),
+    x: cx - width / 2, y: cy - height / 2,
+    width, height,
     shape: 'rounded',
+    radius: 10,
     fill: group.fill ?? 'rgba(56,189,248,0.12)',
     stroke: group.stroke ?? '#38bdf8',
     strokeWidth: group.strokeWidth ?? 1.5,
-    text: group.label ?? group.id,
+    text,
     textColor: group.labelColor ?? '#0f172a',
+    textStyle: { fontSize: COLLAPSED_FONT_SIZE, fontWeight: 'bold' },
+    textWrap: 'ellipsis',
     opacity: 1,
-    ariaLabel: `组合 ${group.label ?? group.id}，包含 ${count} 个节点（已折叠）`
+    ariaLabel: `组合 ${group.label ?? group.id}，包含 ${count} 个节点（已折叠，双击展开）`
   }
 }
 

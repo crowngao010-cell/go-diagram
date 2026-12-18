@@ -54,6 +54,47 @@ check('文档站首屏渲染', doc.title === '插件体系概览' && doc.nav >= 
 check('查看源码清单已接入文档站', doc.sourceFiles >= 15, `files=${doc.sourceFiles}`)
 check('默认浅色主题', doc.theme === 'light')
 
+// 左侧菜单：品牌区 / 可折叠分组 / 图标 / 当前位置指示
+const nav = JSON.parse(await evaluate(`JSON.stringify({
+  brand: !!document.querySelector('.nav-brand'),
+  groups: document.querySelectorAll('.nav-group').length,
+  heads: [...document.querySelectorAll('.nav-group-head')].map(h => ({
+    label: h.querySelector('.nav-group-label')?.textContent,
+    count: h.querySelector('.nav-group-count')?.textContent,
+    expanded: h.getAttribute('aria-expanded'), sticky: getComputedStyle(h).position
+  })),
+  links: document.querySelectorAll('.nav-link').length,
+  icons: [...document.querySelectorAll('.nav-link')].every(a => !!a.dataset.icon),
+  active: (a => ({ text: a?.textContent, current: a?.getAttribute('aria-current') }))(document.querySelector('.nav-link.active')),
+  external: [...document.querySelectorAll('.nav-link.external')].map(a => a.dataset.icon),
+  toggle: !!document.getElementById('navToggle')
+})`))
+check('左侧菜单分组 / 图标 / 当前位置指示',
+  nav.brand && nav.groups === 4 && nav.heads.length === 4 && nav.links >= 10 && nav.icons &&
+  nav.heads.every(h => h.expanded === 'true' && h.sticky === 'sticky' && Number(h.count) > 0) &&
+  nav.active.current === 'page' && nav.external.length === 2 && nav.toggle, JSON.stringify(nav))
+const navFold = JSON.parse(await evaluate(`(()=>{
+  const head = document.querySelector('.nav-group-head'), g = document.querySelector('.nav-group')
+  head.click()
+  const folded = { collapsed: g.classList.contains('collapsed'), expanded: head.getAttribute('aria-expanded'),
+    hidden: getComputedStyle(g.querySelector('.nav-group-items')).display === 'none',
+    stored: localStorage.getItem('go-diagram:docs:nav-collapsed') }
+  head.click()
+  return JSON.stringify({ folded, restored: !g.classList.contains('collapsed') && head.getAttribute('aria-expanded') === 'true' })
+})()`))
+check('分组可折叠且状态持久化', navFold.folded.collapsed && navFold.folded.expanded === 'false' &&
+  navFold.folded.hidden && navFold.folded.stored === '["入门"]' && navFold.restored, JSON.stringify(navFold))
+await evaluate(`(()=>{document.querySelector('.nav-group-head').click();location.hash='#/quickstart'})()`)
+await sleep(180)
+const autoExpand = JSON.parse(await evaluate(`JSON.stringify({
+  collapsed: [...document.querySelectorAll('.nav-group')].find(g => g.dataset.group === '入门').classList.contains('collapsed'),
+  active: document.querySelector('.nav-link.active')?.textContent,
+  stored: localStorage.getItem('go-diagram:docs:nav-collapsed')
+})`))
+check('当前章节所在分组自动展开', !autoExpand.collapsed && autoExpand.active === '快速开始' && autoExpand.stored === '[]', JSON.stringify(autoExpand))
+await evaluate(`location.hash = '#/overview'`)
+await sleep(180)
+
 for (const [hash, title] of [
   ['quickstart', '快速开始'], ['api', '核心 API'], ['registries', '注册表速查'],
   ['authoring', '编写一个完整插件'], ['cookbook', '常见配方'], ['best-practices', '最佳实践与迁移']

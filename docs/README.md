@@ -82,4 +82,10 @@ export const demo = {
 
 - `tests/docsPlugins.test.ts`：4 个插件逐个 / 全部安装后的注册表增量、定义内容、布局与路由真实可执行，以及卸载回滚与 dispose 幂等。
 - `tests/demoSource.test.ts`：docs / playground 源码清单无重复、文件真实存在、入口 HTML 与安装入口已接入。
-- `scripts/smoke-docs.mjs`：浏览器内验证文档站章节切换、搜索、代码高亮、查看源码（含 JavaScript / TypeScript 分类筛选、角标与语言徽标、键盘跨组切换），以及演练场安装 / 卸载 / 注册表统计 / 工具事件 / 零运行时异常。
+- `scripts/smoke-docs.mjs`：浏览器内验证文档站章节切换、搜索、代码高亮、查看源码（含 JavaScript / TypeScript 分类筛选、角标与语言徽标、键盘跨组切换），以及演练场安装 / 卸载 / 注册表统计 / 工具事件 / 零运行时异常；另含 3 条左侧菜单断言（分组 / 图标 / 当前位置指示、折叠与状态持久化、当前章节所在分组自动展开），共 28 项。
+
+## 左侧导航
+
+侧栏由 `app.js` 的 `renderSidebar()` 按 `GROUPS` 生成：顶部品牌区显示版本与章节数，每个分组是可折叠的 `<section class="nav-group">`（`<button class="nav-group-head">` 带章节计数与箭头），链接为 `.nav-link`，图标通过 `data-icon` + CSS 伪元素绘制，因此链接文本保持纯净；当前章节带 `.active`、`aria-current="page"` 与左侧指示条。
+
+折叠状态存于 `localStorage` 的 `go-diagram:docs:nav-collapsed`，用事件委托绑定在 `#docSidebar` 上，章节重渲染不会丢失监听；切到某分组内章节时该分组会自动展开。窄屏（≤900px）下顶栏 `#navToggle` 可切换 `body.nav-hidden` 收起侧栏，分组标题 `position: sticky` 吸顶。

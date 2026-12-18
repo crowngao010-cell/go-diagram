@@ -63,7 +63,7 @@
 ### 编辑与交互
 
 - **编辑闭环**：节点拖拽（整批一次历史）、选中节点后拖动四向锚点建连（自动校验自环/重复边）、点击透明命中区选中连线、`Shift` + 拖拽空白框选、`Shift` 叠加选择、`Ctrl+A` 全选、`Ctrl+C/V/X` 复制粘贴剪切（自动重映射 id 与端点）、`Delete` 删除选中项（连带关联连线）、右键上下文菜单（`registerContextMenu()` 扩展，内置「组合选中节点 / 解散所在组合」）
-- **节点组合**：`groups` 把若干节点包成带虚线外框的容器；拖动外框或标题时成员与边界同步位移，组内节点仍可单独拖动但会被钳制在外框内（`contain:false` 可关闭）；支持 `parent` 嵌套组合、`collapsed` **展开 / 收起**（`setGroupCollapsed()` / `toggleGroup()`，收起后 `visibleGraph()` 把成员折叠为组合节点并自动重映射连线）、整组复制 / 删除 / 组内布局（详见 [节点组合](#节点组合)）
+- **节点组合**：`groups` 把若干节点包成带虚线外框的容器；拖动外框或标题时成员与边界同步位移，组内节点仍可单独拖动但会被钳制在外框内（`contain:false` 可关闭）；支持 `parent` 嵌套组合、`collapsed` **展开 / 收起**（`setGroupCollapsed()` / `toggleGroup()`，收起后组合缩为居中的紧凑卡片、连线自动重映射，展开恢复原外框与成员）、整组复制 / 删除 / 组内布局（详见 [节点组合](#节点组合)）
 - **远程数据与保存**：`loadFromURL()` 通过 fetch 请求 JSON 并归一化三种载荷格式；`save()` / `restore()` 用 localStorage 保存恢复完整现场，`downloadJSON()` 导出快照文件，快照含节点、连线、组合、坐标、缩放、平移、布局名与时间戳（详见 [远程加载与数据保存](#远程加载与数据保存)）
 - **视图变换**：左键直接拖拽空白平移画布（单击空白清空选择，中键或空格 + 左键同样平移）、以光标为中心的滚轮缩放（0.05x~3x）、`Ctrl+Z`/`Ctrl+Y` 撤销重做，以及 `fit()`、`setView()`、`view`、`toJSON()`、`toSVG()`、`destroy()`；忽略输入框内键盘事件，支持多实例共存
 
@@ -432,6 +432,7 @@ type GroupData = {
 - **整组拖动**：拖动虚线边框或标题时，成员节点与 `bounds` 同步平移，一次手势只入一条历史；组外节点不受影响。
 - **组内拖动**：成员可以单独选中拖动，坐标会被钳制在 `bounds` 内（`contain: false` 关闭约束）；`moveNode()` / `translateNodes()` 同样受约束。
 - **自动贴合**：加载、增删节点、撤销重做、布局应用后，外框会重新贴合成员位置；`applyLayout()` 后必然重算，避免约束边界指向旧位置。
+- **折叠 / 展开**：`setGroupCollapsed()` / `toggleGroup()` 切换 `collapsed`；收起时 `visibleGraph()` 把成员替换成一张**紧凑卡片**（`collapsedNode()`，宽度按标题自适应 108–240、高度 48，居中于原 `bounds` 中心），显示 `▸ 标签 · 成员数`，连线端点自动重映射。卡片带 `data-group-toggle` / `data-group-handle`，可双击展开、拖动平移整组；`bounds` 与成员数据始终不改写，展开时虚线外框、成员与原始连线原样恢复。折叠状态随快照保存。
 - **API**：`diagram.groups`、`getGroupBounds(id)`、`addGroup(group)`、`removeGroup(id)` / `ungroup(id)`、`groupSelected(label?)`、`viewModel.createGroup(nodeIds, options)`、`viewModel.translateGroup(id, delta)`、`viewModel.groupOf(nodeId)`；右键菜单内置「组合选中节点 / 解散所在组合」。
 
 ## 远程加载与数据保存
@@ -630,7 +631,7 @@ package.json                    scripts 与 iconSources 默认配置
 
 ### 本轮新增：视图工具、同心圆、拖放编排、插件文档与 500 节点基准
 
-- [x] **组合展开 / 收起**：`setGroupCollapsed()` / `toggleGroup()` / `visibleGraph()`，双击组合标题、右键菜单与演示页按钮三种入口；折叠状态随快照保存
+- [x] **组合展开 / 收起**：`setGroupCollapsed()` / `toggleGroup()` / `visibleGraph()`，双击组合标题或折叠卡片、右键菜单与演示页按钮三种入口；收起时缩为紧凑卡片并居中，展开恢复原外框与成员；折叠状态随快照保存
 - [x] **同心圆布局**：`ConcentricLayout`（注册名 `concentric`），`ringBy: depth | degree | group | even`、`spacing` / `maxPerRing` / `startAngle` / `center` / `sort`；环半径按节点数与尺寸自适应，相邻环错开半步；附 6 条单元测试与演示案例数据
 - [x] **多页面演示站**：`index.html` 导航 + `pages/{layouts,nodes,links,groups,dnd,data,bench}.html`，每页共享保存 / 加载 / 恢复默认、视图工具栏、Overview、深浅主题
 - [x] **视图工具栏**：悬浮胶囊（全屏 / 放大 / 缩小 / 恢复），基于 `zoomBy()` / `fit()` / `requestFullscreen()`，见 [视图工具栏与 Overview](#视图工具栏与-overview)
@@ -647,7 +648,7 @@ package.json                    scripts 与 iconSources 默认配置
 
 | 页面 | 内容 |
 |---|---|
-| `/pages/layouts.html` | 6 种内置布局（含同心圆）、3 种自定义布局、4 种分环策略与同心圆测试案例 |
+| `/pages/layouts.html` | 默认 **Tree** 布局；6 种内置布局（含同心圆）、3 种自定义布局、4 种分环策略与同心圆测试案例；自适应视图避开视图工具栏与 Overview |
 | `/pages/nodes.html` | 形状画廊、复杂内容 / 图片节点、文本换行、第三方图标源、增删动画 |
 | `/pages/links.html` | 11 种线型、4 种路由、动画库、标签 / 箭头切换 |
 | `/pages/groups.html` | 展开 / 收起全部、嵌套组合案例、组合创建 / 解散 / 组内布局 / 复制 / 删除 |
@@ -693,11 +694,13 @@ package.json                    scripts 与 iconSources 默认配置
 
 演练场通过 `import()` 动态加载插件 → `installPlugin()` 安装 → `demo.apply(diagram)` 应用；卸载时先 `demo.revert(diagram)` 切回内置名字，再调用 `installPlugin()` 返回的 dispose，注册表统计精确回到基线。文档内容源是 `docs/content.js` 的纯数据 blocks，新增章节只需追加一项并挂到 `GROUPS`；扩展方式见 `docs/README.md`。
 
+左侧导航按 `GROUPS` 分组：含品牌区、章节计数、几何图标与当前位置指示条，点击分组标题可折叠（状态持久化），切到分组内章节时自动展开；窄屏下顶栏「菜单」按钮可收起侧栏。
+
 ```bash
 yarn smoke:docs    # 浏览器端到端：章节切换 / 搜索 / 查看源码 / 4 插件安装卸载 / 工具事件 / 零异常
 ```
 
-校验覆盖：`tests/docsPlugins.test.ts`（4 个插件逐个与全部安装的定义增量、布局/路由真实可执行、卸载回滚与 dispose 幂等）、`tests/demoSource.test.ts`（docs / playground 源码清单与入口接入）、`scripts/smoke-docs.mjs`（25 项浏览器断言）。
+校验覆盖：`tests/docsPlugins.test.ts`（4 个插件逐个与全部安装的定义增量、布局/路由真实可执行、卸载回滚与 dispose 幂等）、`tests/demoSource.test.ts`（docs / playground 源码清单与入口接入）、`scripts/smoke-docs.mjs`（28 项浏览器断言）。
 
 ## 视图工具栏与 Overview
 

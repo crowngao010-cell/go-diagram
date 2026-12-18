@@ -82,9 +82,12 @@ const buttons = [
 ]
 const customButtons = [['spiral', '螺旋'], ['snake', '蛇形'], ['radial-depth', '深度同心圆']]
 
+// 首屏与「恢复默认」都使用 Tree 布局
+const DEFAULT_LAYOUT = 'tree'
+
 const toolbar = `
   <span class="group-title">内置布局</span>
-  ${buttons.map(([v, t]) => `<button data-layout="${v}" class="${v === 'concentric' ? 'active' : ''}">${t}</button>`).join('')}
+  ${buttons.map(([v, t]) => `<button data-layout="${v}" class="${v === DEFAULT_LAYOUT ? 'active' : ''}">${t}</button>`).join('')}
   <span class="divider"></span><span class="group-title">自定义布局</span>
   ${customButtons.map(([v, t]) => `<button data-layout="${v}">${t}</button>`).join('')}
   <span class="divider"></span><span class="group-title">同心圆分环</span>
@@ -97,26 +100,61 @@ const toolbar = `
   <button id="caseFlow">流程演示数据</button>`
 
 createDemoPage({
-  page: 'layouts', title: '布局与同心圆', layout: 'concentric',
-  layoutOptions: { ringBy: 'degree', spacing: 160 },
-  hint: `布局库 ${layouts.list().length} 种 · 动画库 ${animations.list().length} 种`,
+  page: 'layouts', title: '布局与同心圆', layout: DEFAULT_LAYOUT,
+  layoutOptions: { ...layoutOptions[DEFAULT_LAYOUT], direction: 'horizontal' },
+  hint: `布局库 ${layouts.list().length} 种 · 动画库 ${animations.list().length} 种 · 默认 Tree`,
   data: snapshot, toolbar, init: initIcons,
   onReady(api) {
     const { diagram, el, setStatus } = api
-    let current = 'concentric'
+    let current = DEFAULT_LAYOUT
     const options = name => ({
       ...layoutOptions[name],
       direction: el('direction').value,
       ...(name === 'concentric' ? { ringBy: el('ringBy').value, spacing: Number(el('ringGap').value) } : {})
     })
+    const setActive = name => document.querySelectorAll('[data-layout]').forEach(b =>
+      b.classList.toggle('active', b.dataset.layout === name))
+    // 鹰眼小窗口浮在画布右侧，Tree 等横向布局的右端会被遮住；把内容限制在左侧可用区
+    const fitVisible = () => {
+      diagram.fit()
+      const panel = el('overview')
+      if (panel.style.display === 'none' || panel.classList.contains('collapsed')) return
+      const box = el('diagram').getBoundingClientRect()
+      const ov = panel.getBoundingClientRect()
+      const pad = 16
+      const usableW = ov.left - box.left - pad * 2
+      if (usableW < 120) return
+      const bounds = diagram.worldBounds()
+      // 左上角还有悬浮视图工具栏，内容下移一点避免被它压住
+      const toolbar = document.querySelector('.view-toolbar')?.getBoundingClientRect()
+      const top = toolbar && toolbar.bottom - box.top + pad > pad ? Math.min(box.height / 3, toolbar.bottom - box.top + pad) : pad
+      const usableH = box.height - top - pad
+      if (usableH < 60) return
+      const scale = Math.min(diagram.view.scale, usableW / bounds.width, usableH / bounds.height)
+      if (scale >= diagram.view.scale) return
+      diagram.setView({
+        scale,
+        offset: {
+          x: pad + (usableW - bounds.width * scale) / 2 - bounds.x * scale,
+          y: top + (usableH - bounds.height * scale) / 2 - bounds.y * scale
+        }
+      })
+    }
     const apply = name => {
       current = name
       diagram.layout(name, options(name))
-      diagram.fit()
-      document.querySelectorAll('[data-layout]').forEach(b => b.classList.toggle('active', b.dataset.layout === name))
+      fitVisible()
+      setActive(name)
       setStatus(`已应用布局「${layouts.get(name)?.label ?? name}」· ${layouts.get(name)?.description ?? ''} · ${diagram.data.nodes.length} 节点`)
       api.updateStatus()
     }
+    // 「恢复默认」由通用框架重载数据并应用 config.layout；此处同步按钮高亮、当前布局名与视图，不覆盖状态文案
+    el('resetDefault').addEventListener('click', () => {
+      current = DEFAULT_LAYOUT
+      setActive(DEFAULT_LAYOUT)
+      fitVisible()
+    })
+    fitVisible()
     document.querySelectorAll('[data-layout]').forEach(b => b.addEventListener('click', () => apply(b.dataset.layout)))
     el('ringBy').addEventListener('change', () => apply('concentric'))
     el('ringGap').addEventListener('change', () => apply('concentric'))

@@ -35,7 +35,7 @@ const toolbar = `
 
 createDemoPage({
   page: 'groups', title: '组合展开 / 收起', layout: 'layered', layoutOptions: { spacing: 40 },
-  hint: '双击组合标题或右键菜单可展开 / 收起；拖虚线外框整组移动，组内节点不越界',
+  hint: '双击组合标题或折叠卡片、右键菜单可展开 / 收起；收起后组合缩为紧凑卡片并居中，展开恢复原外框与成员；拖虚线外框或折叠卡片可整组移动，组内节点不越界',
   data: snapshot, toolbar, init: initIcons,
   onReady(api) {
     const { diagram, el, setStatus } = api
@@ -44,7 +44,7 @@ createDemoPage({
         `<button data-group="${g.id}" class="${g.collapsed ? 'active' : ''}">${g.collapsed ? '▸' : '▾'} ${g.label ?? g.id}</button>`).join('')
       el('groupChips').querySelectorAll('[data-group]').forEach(button => button.addEventListener('click', () => {
         diagram.toggleGroup(button.dataset.group)
-        setStatus(`组合「${button.dataset.group}」已${diagram.groups.find(g => g.id === button.dataset.group)?.collapsed ? '收起（成员隐藏为组合节点，连线自动重映射）' : '展开（成员与原始连线恢复）'}`)
+        setStatus(`组合「${button.dataset.group}」已${diagram.groups.find(g => g.id === button.dataset.group)?.collapsed ? '收起（缩为紧凑卡片并居中，连线自动重映射）' : '展开（原外框、成员与原始连线恢复）'}`)
         api.updateStatus(); api.overview?.refresh(); renderChips()
       }))
     }
