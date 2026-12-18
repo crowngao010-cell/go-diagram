@@ -1,6 +1,6 @@
 <div align="center">
 
-# go-diagram v1.0
+# go-diagram
 
 **基于 TypeScript、MVVM 和 SVG 的可扩展交互式图编辑器基础库**
 
@@ -10,7 +10,7 @@
 
 | 版本 | 技术栈 | 测试 | 运行时依赖 | 默认主题 |
 |:---:|:---:|:---:|:---:|:---:|
-| **v1.0.0** | TypeScript · SVG | **213 / 213 PASS** | **0** | 浅色（可切换） |
+| **v1.0.0** | TypeScript · SVG | **216 / 216 PASS** | **0** | 浅色（可切换） |
 
 > [!NOTE]
 > **v1.0 已完成**：工程化地基（schema 校验 / 增量历史 / 测试体系）、渲染与规模化（增量渲染 / 视口裁剪 / 连线路由 / 主题）、交互与可达性（PointerEvent / 对齐 / 键盘 / 导出增强）、生态与插件化（统一 `Registry<T>` / 插件机制 / 渲染器与工具注册 / React · Vue 适配）。
@@ -42,7 +42,7 @@
 | 编辑 | 框选 / 多选 · 建连校验 · 复制粘贴 · 撤销重做 · 参考线吸附 · 键盘 / ARIA |
 | 组合 | 嵌套组合 · 展开 / 收起 · 组内约束与布局 · 连线重映射 |
 | 生态 | 10 套 `Registry<T>` · `installPlugin()` · React / Vue 适配 · 插件文档站与演练场 |
-| 工程 | schema 校验与迁移 · 增量历史 · 213 条用例 · 500 节点基准 · SVG / PNG / PDF 导出 |
+| 工程 | schema 校验与迁移 · 增量历史 · 216 条用例 · 500 节点基准 · SVG / PNG / PDF 导出 |
 
 ## 当前能力
 
@@ -69,7 +69,7 @@
 
 ### 工程与生态
 
-- **v0.5 工程地基**：`validateDiagram()` / `assertValidDiagram()` / `migratePayload()` 统一校验与旧字段迁移；`History` 用实体级增量补丁替代全量快照（手势级 `pending` 语义）；`tests/` 下 213 条用例含 DOM mock 与 `scripts/run-tests.mjs` 一键 runner
+- **v0.5 工程地基**：`validateDiagram()` / `assertValidDiagram()` / `migratePayload()` 统一校验与旧字段迁移；`History` 用实体级增量补丁替代全量快照（手势级 `pending` 语义）；`tests/` 下 216 条用例含 DOM mock 与 `scripts/run-tests.mjs` 一键 runner
 - **v0.6 渲染与规模化**：`DiagramRenderer` 增量渲染（按 id + signature diff 复用 DOM）、视口裁剪与 `RenderStats`、`routers` 4 种连线路由、4 款主题 token、`textWrap` 三模式与复杂内容自适应
 - **v0.7 交互与可达性**：PointerEvent 统一鼠标/触屏与双指缩放（已修复原型 getter 丢坐标问题）、网格吸附与参考线、包围盒相交框选、键盘方向键 / 焦点环 / ARIA、SVG·PNG·PDF 导出增强
 - **v1.0 生态**：统一 `Registry<T>` 基类覆盖 10 套注册表、`installPlugin()` / `createPlugin()` 插件机制、`renderers` / `tools` 自定义渲染器与工具、`createAdapter()` / `createReactComponent()` / `createVueComponent()` 框架适配
@@ -118,7 +118,7 @@ yarn dev
 |---|---|
 | `yarn build` | tsc 编译，产物输出到 `dist/` |
 | `yarn test` | `tsc --noEmit` 类型检查 |
-| `yarn test:unit` | 全量单元 / 渲染 / 交互断言（213 条，输出 PASS / FAIL 计数） |
+| `yarn test:unit` | 全量单元 / 渲染 / 交互断言（216 条，输出 PASS / FAIL 计数） |
 | `yarn bench` | 500 节点性能基准（渲染 / 布局 / 历史 / 交互 / 快照 / Overview） |
 | `yarn gen:data` | 重新生成 100 / 500 / 1000 / 5000 节点基准数据 |
 | `yarn smoke:docs` | Chrome CDP 端到端校验插件文档站（需 9222 调试端口） |
@@ -536,7 +536,7 @@ index.html                      演示站导航首页
 pages/*.html                    7 个按功能分类的演示页
 demo/                           演示站共享样式、数据、预置节点、源码查看器（source.js + source.css）与各页脚本
 docs/                           插件文档站（7 章文档 + 演练场 + 4 个示例插件）
-tests/                          213 条用例、DOM mock、测试数据与 500 节点基准脚本
+tests/                          216 条用例、DOM mock、测试数据与 500 节点基准脚本
 scripts/sync-icons.mjs          同步 icones.js.org 图标集到 public/data（yarn icons:sync）
 scripts/gen-test-data.mjs       确定性生成 100/500/1000/5000 节点基准数据
 scripts/run-tests.mjs           esbuild 打包测试入口后由 Node 执行
@@ -549,9 +549,13 @@ package.json                    scripts 与 iconSources 默认配置
 
 ## 功能规划（路线图）
 
-以下是按优先级排列的演进方向，版本号为规划目标，非承诺时间。已完成的项标记为 `[x]`。
+以下是按优先级排列的演进方向，版本号为规划目标，非承诺时间。已完成的项标记为 `[x]`，未开始的标记为 `[ ]`。
+
+> **下一版本**：[v1.1 — 生产可用性与交付闭环](#v11--生产可用性与交付闭环规划中)（规划中，尚未实现）。
 
 > **规划原则**：功能面已基本铺齐（表现力 / 编辑闭环 / 组合 / 数据闭环 / 第三方图标源），瓶颈从「能不能做」转为「能不能规模化、能不能被别人集成」。因此顺序是 **工程地基 → 渲染与规模化 → 交互精细化 → 生态**；每条给出可验证的验收标准，按依赖顺序落地，避免在没有回归保护的情况下继续堆功能。
+>
+> **v1.1 的判断**：v1.0 之后能力面不再是瓶颈，剩下的是「别人敢不敢把它接进生产」——没有可复现的浏览器回归、没有发布产物校验、大图只有 500 节点门槛、问题只能靠状态栏肉眼排查。因此下一版本**不新增表现力**，聚焦 **质量 / 规模上限 / 可诊断性**，按 A → E 的依赖顺序落地。
 
 | 阶段 | 主题 | 解决的核心问题 | 前置 |
 |---|---|---|---|
@@ -559,6 +563,7 @@ package.json                    scripts 与 iconSources 默认配置
 | v0.6 | 渲染与规模化 | 全量重建 SVG + 全量快照撤销，大图性能与表现力上限 | v0.5 测试与基准 |
 | v0.7 | 交互与可达性 | 仅鼠标事件、组合不可嵌套、无吸附与键盘导航 | v0.6 增量渲染 |
 | v1.0 | 生态与插件化 | 多套独立注册表、无框架封装、无文档站 | v0.5 发布产物 |
+| **v1.1** | **生产可用性与交付闭环** | 无发布产物校验 / CI、冒烟只打印不断言、大图无 1000+ 门槛、诊断靠肉眼 | **v1.0 插件与文档生态** |
 
 ### v0.2 — 稳定性与基础体验（已完成）
 
@@ -599,7 +604,7 @@ package.json                    scripts 与 iconSources 默认配置
 
 ### v0.5 — 工程化地基（已完成）
 
-- [x] **测试体系**：`tests/harness.ts` 轻量断言 + DOM mock，`scripts/run-tests.mjs` 用 esbuild 打包后 Node 执行；213 条用例覆盖 schema / 增量历史 / ViewModel / 布局 / 注册表 / 主题 / 路由 / 增量渲染 / 组合 / 交互 / 导出 / 适配 / 持久化 / 数据集 / 视图工具
+- [x] **测试体系**：`tests/harness.ts` 轻量断言 + DOM mock，`scripts/run-tests.mjs` 用 esbuild 打包后 Node 执行；216 条用例覆盖 schema / 增量历史 / ViewModel / 布局 / 注册表 / 主题 / 路由 / 增量渲染 / 组合 / 交互 / 导出 / 适配 / 持久化 / 数据集 / 视图工具
 - [x] **schema 校验与版本迁移**：`validateDiagram()` / `diagramErrors()` / `assertValidDiagram()`、`validateSnapshot()`、`migratePayload()`；`load` / `restore` / `loadFromURL` 统一走校验，脏数据被拒绝且不改动当前画布
 - [x] **撤销重做增量历史**：`History` 按实体 id 序列化并计算 diff 补丁，支持手势级 pending、undo / redo / reset 与 `HistoryStats` 内存统计
 - [x] **版本与发布准备**：`package.json` 版本、`types` / `files` 字段与完整脚本集
@@ -627,7 +632,6 @@ package.json                    scripts 与 iconSources 默认配置
 - [x] **自定义渲染器与交互工具**：`renderers` / `tools` 注册表，`useRenderer()` / `registerTool()` / `setTool()`
 - [x] **React / Vue 适配封装**：`createAdapter()` / `createReactComponent(React)` / `createVueComponent(Vue)`，不引入 npm 依赖
 - [x] **文档与示例集**：本 README、`demo/` 多页面演示站、`docs/` 插件文档站与演练场、7 类可交互示例与 `public/data` 数据集
-- [ ] （远期）协同编辑与实时同步
 
 ### 本轮新增：视图工具、同心圆、拖放编排、插件文档与 500 节点基准
 
@@ -641,6 +645,52 @@ package.json                    scripts 与 iconSources 默认配置
 - [x] **查看源码**：`demo/source.js` 按页列出 8–16 个相关源码文件，按 **JavaScript / TypeScript** 两类分组与筛选（第三类为样式与资源），`?raw` 读取原文、行号 + 语法高亮（TS 专属关键字）+ 复制 + 新窗口打开，10 个页面均已接入（66 个不同文件全部验证可读）
 - [x] **插件文档站**：`docs/` 下 7 章插件文档（概览 / 快速开始 / 核心 API / 注册表速查 / 完整插件 / 配方 / 最佳实践）、`docs/playground.html` 演练场与 4 个可动态安装的示例插件，见 [插件文档站](#插件文档站)
 - [x] **500 节点基准**：`public/data/bench-500.json`（500 节点 / 549 连线 / 7 组合 / 6 条用例）、`tests/bench.ts` 10 项耗时阈值与交互手势自检，见 [500 节点性能基准](#500-节点性能基准)
+
+### v1.1 — 生产可用性与交付闭环（规划中）
+
+> 下一版本不再堆新表现力，而是把「能跑的库」变成「敢接进生产的库」。A → E 为依赖顺序：**先有可信的回归与产物，再谈规模上限和诊断**，否则优化无法被证明有效。每项都写成可验证的验收标准。
+
+**A. 发布与 CI 交付**（前置：全部）
+
+- [ ] **发布产物自检**：`yarn build` 后断言 `dist/index.d.ts` 与 `package.json` 的 `types` / `files` 一致；`npm pack --dry-run` 校验包内文件清单与体积上限，不允许 `demo/` `docs/` `tests/` 混入
+- [ ] **一条命令全量回归**：新增 `yarn verify` 串联 `tsc --noEmit` → `test:unit` → `bench` → `smoke:docs` → `smoke-pages`，任一失败非零退出；配套 CI 在干净环境（无 5173 / 9222 依赖注入差异）跑通
+- [ ] **API 冻结与变更记录**：`src/index.ts` 导出名集合做快照断言，防止无意 breaking；`CHANGELOG.md` 从 v1.0 起记录每个版本的新增 / 修复 / 迁移说明
+
+**B. 真实浏览器回归**（前置：A）
+
+- [ ] **冒烟升级为断言式 E2E**：`scripts/smoke-pages.mjs` / `smoke-docs.mjs` 从「打印状态」改为「统一 PASS / FAIL 计数 + 非零退出」，覆盖 7 个演示页、文档站 7 章、演练场装卸、3 种主题与窄屏尺寸矩阵
+- [ ] **视觉回归基线**：关键页面截图基线 + 像素差异阈值，覆盖浅色 / 深色 / 高对比度、默认 Tree 布局与折叠卡片，拦截「样式改动误伤别的页面」
+- [ ] **零异常与资源回收**：每次导航断言 `window.__gdErrors` 为空；`Diagram.destroy()` 后事件监听、`Overview` 的 rAF 与视图监听全部清理，多实例切换无残留
+
+**C. 可观测性与诊断**（前置：B，诊断结论才有回归保障）
+
+- [ ] **`diagram.stats()`**：一处汇总 `renderStats` / `historyStats` / `view` / 十套注册表规模 / 当前布局与主题，供演示站诊断面板与业务埋点复用
+- [ ] **事件流追踪**：`EventBus` 增加可选 trace 开关，按序记录 `changed` / `selectionChanged` / 视图变化与手势边界，定位「一次手势多条历史」「渲染抖动」类问题
+- [ ] **慢帧与错误定位**：`RenderStats` 增 `lastRenderMs` 与超阈值告警；`assertValidDiagram()` 报错带字段路径和节点 id，脏数据不再只给一句「格式异常」
+
+**D. 规模化上限**（前置：C，用指标证明优化）
+
+- [ ] **1000 / 5000 节点门槛**：`tests/bench.ts` 补两档阈值（首帧 / 裁剪重绘 / 布局 / 增量历史），`public/data/bench-1000.json` / `bench-5000.json` 纳入回归，复现当前 500 节点的 10 项口径
+- [ ] **布局计算不阻塞主线程**：`arrange` 已返回纯 `Map`，把它抽象为可 Worker 化的接口；迭代式布局（`force` / `concentric`）在 Worker 中算完再一次性 `applyLayout()`
+- [ ] **O(1) 历史统计**：`HistoryStats` 改为缓存增量维护，消除手势中 `historySize` 实时 diff 的 O(n) 读取（[当前已知限制](#当前已知限制) 之一）
+- [ ] **大图 LOD 与 Overview 节流**：缩略图按缩放级别聚合渲染，`onViewChange` 的 rAF 合并刷新补节流与缩略节点上限
+
+**E. 保真与互操作**（前置：A，独立于性能线）
+
+- [ ] **动画导出保真**：`exportSVG()` 把 CSS keyframes 内联为 `<style>` 或转 SMIL，静态 SVG 打开后仍能看到流动 / 出入场动画；PNG / PDF 保持「当前帧」语义
+- [ ] **精确求交与图标 id 隔离**：自定义 path 凹形边界求交从包围盒近似升级为路径采样；第三方图标 `body` 内的 `id` 加命名空间前缀，消除多图标 `mask` / `clipPath` 冲突
+- [ ] **SVG 往返边界**：实现 `importSVG()` 解析常见图形 / 文本为节点与连线，或明确定义「仅导出、不导入」的边界并补测试，不留模糊承诺
+
+**验收门槛**：`yarn verify` 在干净环境全绿；1000 / 5000 节点各路径耗时在阈值内且交互手势自检仍 PASS；视觉基线差异为零或经人工确认；`npm pack --dry-run` 产物清单与 `types` 一致；上述 3 条结构性限制（动画导出、凹形求交、图标 id）从「当前已知限制」中移除。
+
+**后续候选（不承诺版本）**
+
+| 方向 | 说明 | 依赖 |
+|---|---|---|
+| 协同编辑与实时同步 | 基于 `History` 增量补丁设计 CRDT / OT 同步协议，是 v1.1 的 `diagram.stats()` 与事件流追踪的自然延伸 | v1.1 C / D |
+| 插件版本与依赖声明 | `createPlugin()` 补 `version` / `requires` / 冲突检测，演练场支持远程插件源 | v1.0 插件机制 + v1.1 A |
+| 服务端渲染 / 无 DOM 输出 | 纯字符串 SVG 渲染器，供 Node 侧生成静态图 | v1.1 C |
+| 编辑精细化 | 连线端点拖拽重连、键盘建连、搜索定位、对齐 UI 面板 | v1.1 B |
 
 ---
 
@@ -756,7 +806,7 @@ diagram.layout('concentric', { ringBy: 'group', maxPerRing: 8, startAngle: -Math
 
 ## 当前已知限制
 
-> 路线图中的 v0.5 → v1.0 已全部落地，剩余为长期演进方向与少量结构性限制。
+> 路线图中的 v0.5 → v1.0 已全部落地；下列结构性限制中，动画导出保真、凹形求交与图标 id 冲突已列入 [v1.1 E 组](#v11--生产可用性与交付闭环规划中) 验收，其余为长期演进方向。
 
 - CSS keyframes 驱动的动画在导出静态 SVG 时不会保留（PNG / PDF 导出保留当前帧视觉）
 - 自定义 path 形状的边界求交使用包围盒近似，凹形可能不准；带 `transform` 常驻动画的节点建连锚点按静态坐标计算，可能差几像素
