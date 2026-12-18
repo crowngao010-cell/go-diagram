@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>go-diagram · 插件演练场</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <div class="doc-topbar">
+    <span class="brand">go-diagram <small>插件演练场</small></span>
+    <a href="/docs/index.html">插件文档</a>
+    <a href="/index.html">演示站</a>
+    <span class="spacer"></span>
+    <button id="installAll">安装全部</button>
+    <button id="uninstallAll">卸载全部</button>
+    <button id="resetDefault">恢复默认</button>
+    <button id="viewSource" title="查看演练场与示例插件源码">查看源码</button>
+    <label>主题 <select id="themeSelect">
+      <option value="light">浅色</option><option value="dark">深色</option>
+      <option value="high-contrast">高对比度</option><option value="ocean">海洋</option>
+    </select></label>
+  </div>
+  <div class="pg-layout">
+    <aside class="pg-side">
+      <h3>示例插件（动态 import）</h3>
+      <div id="pluginList"></div>
+      <h3>注册表实时统计</h3>
+      <div class="pg-stats" id="stats"></div>
+    </aside>
+    <div class="pg-stage">
+      <div class="pg-canvas"><div id="diagram"></div></div>
+      <div class="pg-hint" id="hint">安装插件后画布会应用对应效果；安装「工具包」后点击画布任意位置可看到工具事件。右侧统计显示 10 套注册表的条目数变化。</div>
+      <div class="pg-log" id="log"></div>
+    </div>
+  </div>
+  <script type="module" src="/docs/playground.js"></script>
+</body>
+</html>

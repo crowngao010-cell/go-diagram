@@ -17,6 +17,7 @@ import './persistence.test'
 import './data.test'
 import './viewtools.test'
 import './demoSource.test'
+import './docsPlugins.test'
 
 const result = await summary()
 if (result.fail > 0) process.exitCode = 1

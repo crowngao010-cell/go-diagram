@@ -1,0 +1,131 @@
+/* 源码查看器样式：演示站与文档站共用，由 installSourceViewer 动态引入 / 各站 CSS @import
+   源码按 JavaScript / TypeScript 两类分组，其余 CSS / HTML / JSON / Markdown 为「样式与资源」 */
+.source-overlay {
+  position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
+  padding: 22px; background: rgba(15, 23, 42, .55); backdrop-filter: blur(2px);
+}
+.source-overlay[hidden] { display: none; }
+.source-panel {
+  --lang-js: #b45309; --lang-js-soft: #fef3c7;
+  --lang-ts: #1d4ed8; --lang-ts-soft: #dbeafe;
+  --lang-asset: #64748b; --lang-asset-soft: #e2e8f0;
+  width: min(1120px, 96vw); height: min(760px, 90vh); display: flex; flex-direction: column;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: var(--shadow); overflow: hidden;
+}
+:root[data-theme="dark"] .source-panel {
+  --lang-js: #fbbf24; --lang-js-soft: #422006;
+  --lang-ts: #7dd3fc; --lang-ts-soft: #0c4a6e;
+  --lang-asset: #94a3b8; --lang-asset-soft: #1e293b;
+}
+.source-head {
+  display: flex; align-items: center; gap: 10px; flex: none; padding: 9px 12px;
+  border-bottom: 1px solid var(--border); background: var(--panel-2);
+}
+.source-head-title { display: flex; align-items: baseline; gap: 10px; font-size: 13px; }
+.source-head-sub { font-size: 11px; color: var(--muted); }
+.source-head-actions { margin-left: auto; display: flex; gap: 6px; }
+.source-close { font-size: 13px; padding: 5px 9px; }
+
+/* 语言筛选：全部 / JavaScript / TypeScript */
+.source-langs { display: flex; gap: 4px; flex: none; }
+.source-lang {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; font-size: 11px;
+  border-radius: 20px; background: var(--panel); color: var(--muted);
+}
+.source-lang span {
+  font-size: 10px; font-family: Consolas, "Courier New", monospace;
+  background: var(--panel-2); border-radius: 8px; padding: 0 5px;
+}
+.source-lang[data-lang="javascript"].active { color: var(--lang-js); border-color: var(--lang-js); background: var(--lang-js-soft); }
+.source-lang[data-lang="typescript"].active { color: var(--lang-ts); border-color: var(--lang-ts); background: var(--lang-ts-soft); }
+.source-lang[data-lang="all"].active { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+
+.source-main { flex: 1; min-height: 0; display: flex; }
+.source-files {
+  width: 248px; flex: none; overflow: auto; padding: 8px;
+  background: var(--panel-2); border-right: 1px solid var(--border);
+}
+.source-group { margin-bottom: 8px; }
+.source-group-title {
+  display: flex; align-items: center; gap: 6px; position: sticky; top: -8px; z-index: 1;
+  padding: 6px 4px 5px; font-size: 10px; font-weight: bold; letter-spacing: .06em;
+  color: var(--muted); background: var(--panel-2); border-bottom: 1px solid var(--border);
+}
+.source-group-count { margin-left: auto; font-family: Consolas, "Courier New", monospace; opacity: .8; }
+.source-group-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.source-group-dot.lang-javascript, .lang-javascript.source-group-dot { background: var(--lang-js); }
+.source-group-dot.lang-typescript, .lang-typescript.source-group-dot { background: var(--lang-ts); }
+.source-group-dot.lang-asset { background: var(--lang-asset); }
+.source-file {
+  display: block; width: 100%; text-align: left; padding: 7px 9px; margin-bottom: 4px;
+  border: 1px solid transparent; background: transparent; border-radius: 7px; white-space: normal;
+}
+.source-file:hover { background: var(--panel); border-color: var(--border); }
+.source-file.active { background: var(--accent-soft); border-color: var(--accent); }
+.source-file-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.source-file-label { display: block; font-size: 12px; font-weight: bold; color: var(--text); }
+.source-file.active .source-file-label { color: var(--accent); }
+.source-file-lang {
+  flex: none; font: 10px/1.5 Consolas, "Courier New", monospace; border-radius: 4px; padding: 1px 5px;
+}
+.source-file-lang.lang-javascript, .source-lang-badge.lang-javascript {
+  color: var(--lang-js); background: var(--lang-js-soft); border: 1px solid var(--lang-js-soft);
+}
+.source-file-lang.lang-typescript, .source-lang-badge.lang-typescript {
+  color: var(--lang-ts); background: var(--lang-ts-soft); border: 1px solid var(--lang-ts-soft);
+}
+.source-file-lang.lang-asset, .source-lang-badge.lang-asset {
+  color: var(--lang-asset); background: var(--lang-asset-soft); border: 1px solid var(--lang-asset-soft);
+}
+.source-file-path {
+  display: block; font-size: 10px; color: var(--muted); margin-top: 2px;
+  font-family: Consolas, "Courier New", monospace; word-break: break-all;
+}
+.source-view { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.source-path {
+  flex: none; display: flex; align-items: center; gap: 9px; padding: 6px 12px;
+  font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border);
+  font-family: Consolas, "Courier New", monospace;
+}
+.source-lang-badge {
+  flex: none; font: 10px/1.5 Arial, "Microsoft YaHei", sans-serif; border-radius: 4px; padding: 1px 7px;
+}
+.source-path-text { word-break: break-all; }
+.source-line-count { margin-left: auto; flex: none; font-size: 10px; }
+.source-code {
+  flex: 1; min-height: 0; margin: 0; overflow: auto; padding: 9px 0;
+  font: 12px/1.65 Consolas, "Courier New", monospace; tab-size: 2; background: var(--panel);
+}
+.src-line { display: flex; white-space: pre; }
+.src-line:hover { background: var(--panel-2); }
+.src-no {
+  flex: none; width: 56px; padding-right: 12px; text-align: right; color: var(--muted);
+  opacity: .65; user-select: none; border-right: 1px solid var(--border); margin-right: 12px;
+}
+.src-text { flex: 1; padding-right: 18px; }
+.src-loading { padding: 12px; color: var(--muted); }
+.source-foot {
+  flex: none; padding: 6px 12px; font-size: 11px; color: var(--muted);
+  border-top: 1px solid var(--border); background: var(--panel-2);
+}
+/* 用 .source-code 前缀提高特异性，避免文档站代码块 .tok-* 配色污染面板 */
+.source-code .tok-comment { color: #94a3b8; font-style: italic; }
+.source-code .tok-string { color: #059669; }
+.source-code .tok-number { color: #c2410c; }
+.source-code .tok-keyword { color: #7c3aed; font-weight: bold; }
+.source-code .tok-type { color: #0369a1; }
+.source-code .tok-fn { color: #0284c7; }
+.source-code .tok-literal { color: #be123c; }
+:root[data-theme="dark"] .source-code .tok-comment { color: #64748b; }
+:root[data-theme="dark"] .source-code .tok-string { color: #34d399; }
+:root[data-theme="dark"] .source-code .tok-number { color: #fb923c; }
+:root[data-theme="dark"] .source-code .tok-keyword { color: #c084fc; }
+:root[data-theme="dark"] .source-code .tok-type { color: #38bdf8; }
+:root[data-theme="dark"] .source-code .tok-fn { color: #7dd3fc; }
+:root[data-theme="dark"] .source-code .tok-literal { color: #fda4af; }
+@media (max-width: 720px) {
+  .source-files { width: 160px; }
+  .source-head-sub { display: none; }
+  .source-lang span { display: none; }
+}

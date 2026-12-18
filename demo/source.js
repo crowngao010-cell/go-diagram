@@ -1,5 +1,7 @@
 // 演示站源码查看器：按页面列出相关源码文件，通过 Vite ?raw 读取原文，带行号 / 高亮 / 复制 / 新窗口打开
-// 文件项：{ path: 站点根相对路径, label: 分类标签, note?: 说明 }
+// 源码分两种语言：JavaScript（demo/ 与 docs/ 脚本、示例插件）与 TypeScript（src/ 核心模块、tests/ 用例）
+// 其余 CSS / HTML / JSON / Markdown 归为「样式与资源」，仅在「全部」视图里出现
+// 文件项：{ path: 站点根相对路径, label: 分类标签, note?: 说明, lang: javascript | typescript | asset }
 
 const COMMON = [
   { path: 'demo/kit.js', label: '通用框架', note: '导航、基础功能、视图工具栏、Overview、主题、右键菜单' },
@@ -7,13 +9,61 @@ const COMMON = [
   { path: 'demo/demo.css', label: '样式', note: '演示站共享样式与深浅主题变量' }
 ]
 
+/** 两种源码语言 + 一类静态资源；short 用于文件列表角标。 */
+export const LANGUAGES = [
+  { id: 'javascript', label: 'JavaScript', short: 'JS', note: '演示站 / 文档站脚本、示例插件、工程脚本' },
+  { id: 'typescript', label: 'TypeScript', short: 'TS', note: 'src 核心模块与 tests 用例' },
+  { id: 'asset', label: '样式与资源', short: '··', note: 'CSS / HTML / JSON / Markdown 静态文件' }
+]
+
+const EXT_LANG = {
+  js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript',
+  ts: 'typescript', tsx: 'typescript', mts: 'typescript', cts: 'typescript'
+}
+
+/** 由扩展名判定语言；未识别的扩展名归为 asset。 */
+export function langOf(path) {
+  const ext = String(path).split('.').pop().toLowerCase()
+  return EXT_LANG[ext] ?? 'asset'
+}
+
+export function langMeta(id) {
+  return LANGUAGES.find(lang => lang.id === id) ?? LANGUAGES[LANGUAGES.length - 1]
+}
+
+const withLang = file => ({ ...file, lang: langOf(file.path) })
+
 /** 各页面专属源码（页面脚本 + 与之相关的运行时模块 / 测试脚本）。 */
 export const PAGE_SOURCES = {
   hub: [
     { path: 'demo/source.js', label: '源码查看器', note: '按页列出源码、Vite ?raw 读取、行号与语法高亮' },
+    { path: 'src/index.ts', label: '库入口', note: 'TypeScript API 与类型统一出口（TS 一侧的代表文件）' },
     { path: 'demo/presets.js', label: '预置节点库', note: '7 种可拖放预置节点模板' },
     { path: 'scripts/smoke-pages.mjs', label: '冒烟检查', note: 'Chrome CDP 逐页端到端校验' },
     { path: 'README.md', label: '项目文档', note: '能力列表、路线图与使用说明' }
+  ],
+  docs: [
+    { path: 'src/core/registries.ts', label: '插件机制', note: 'registryMap / installPlugin / createPlugin / PluginContext' },
+    { path: 'src/core/Registry.ts', label: '注册表基类', note: 'Registry<T> 统一契约、内置项保护与 clearCustom' },
+    { path: 'docs/content.js', label: '文档内容源', note: '7 章文档数据、搜索文本抽取' },
+    { path: 'docs/app.js', label: '文档站逻辑', note: 'hash 路由、搜索、代码高亮、主题' },
+    { path: 'docs/playground.js', label: '演练场逻辑', note: '动态安装 / 卸载示例插件与注册表统计' },
+    { path: 'docs/plugins/neon-theme.js', label: '示例插件 · 主题', note: '注册主题与发光流动动画' },
+    { path: 'docs/plugins/shape-pack.js', label: '示例插件 · 形状', note: '注册图标、节点模板与线型' },
+    { path: 'docs/plugins/layout-pack.js', label: '示例插件 · 布局', note: '注册自定义布局与折线路由' },
+    { path: 'docs/plugins/tool-pack.js', label: '示例插件 · 工具', note: '注册交互工具与组合渲染器' },
+    { path: 'docs/docs.css', label: '文档站样式', note: '排版、代码块、侧栏与演练场样式' },
+    { path: 'docs/README.md', label: 'docs 说明', note: '文档站结构与扩展方式' },
+    { path: 'tests/docsPlugins.test.ts', label: '插件测试', note: '示例插件安装 / 卸载与注册表效果断言' }
+  ],
+  playground: [
+    { path: 'docs/playground.js', label: '演练场逻辑', note: '动态安装 / 卸载示例插件与注册表统计' },
+    { path: 'docs/plugins/neon-theme.js', label: '示例插件 · 主题', note: '注册主题与发光流动动画' },
+    { path: 'docs/plugins/shape-pack.js', label: '示例插件 · 形状', note: '注册图标、节点模板与线型' },
+    { path: 'docs/plugins/layout-pack.js', label: '示例插件 · 布局', note: '注册自定义布局与折线路由' },
+    { path: 'docs/plugins/tool-pack.js', label: '示例插件 · 工具', note: '注册交互工具与组合渲染器' },
+    { path: 'src/core/registries.ts', label: '插件机制', note: 'registryMap / installPlugin / createPlugin' },
+    { path: 'src/view/registry.ts', label: '渲染器与工具注册表', note: 'RendererDef / Tool / ToolContext' }
   ],
   layouts: [
     { path: 'demo/pages/layouts.js', label: '页面逻辑', note: '布局切换、自定义布局、同心圆分环选项与测试案例' },
@@ -67,13 +117,32 @@ export const PAGE_SOURCES = {
   ]
 }
 
-/** 某个页面的完整文件清单：页面脚本 → 相关源码 → 通用框架 → 页面 HTML 骨架。 */
-export function sourceFiles(page) {
-  return [
+/** 页面入口 HTML 映射；未列出的按 pages/<id>.html 推导。 */
+const HTML_ENTRY = { hub: 'index.html', docs: 'docs/index.html', playground: 'docs/playground.html' }
+
+/** 某个页面的完整文件清单：页面脚本 → 相关源码 → 通用框架 → 页面 HTML 骨架；lang='all' 可按语言过滤。 */
+export function sourceFiles(page, lang = 'all') {
+  const files = [
     ...(PAGE_SOURCES[page] ?? []),
     ...COMMON,
-    { path: page === 'hub' ? 'index.html' : `pages/${page}.html`, label: '页面 HTML', note: '页面入口骨架（引入 demo.css 与页面脚本）' }
-  ]
+    { path: HTML_ENTRY[page] ?? `pages/${page}.html`, label: '页面 HTML', note: '页面入口骨架（引入样式与页面脚本）' }
+  ].map(withLang)
+  return lang === 'all' ? files : files.filter(file => file.lang === lang)
+}
+
+/** 页面源码的两类语言数量统计，用于头部与筛选按钮。 */
+export function sourceStats(page) {
+  const stats = { all: 0, javascript: 0, typescript: 0, asset: 0 }
+  for (const file of sourceFiles(page)) { stats.all++; stats[file.lang]++ }
+  return stats
+}
+
+/** 按语言分组的清单（过滤后为空的组不会出现），供 UI 与测试共用。 */
+export function sourceGroups(page, lang = 'all') {
+  const files = sourceFiles(page, lang)
+  return LANGUAGES
+    .map(meta => ({ ...meta, files: files.filter(file => file.lang === meta.id) }))
+    .filter(group => group.files.length > 0)
 }
 
 const KEYWORDS = new Set([
@@ -86,10 +155,16 @@ const KEYWORDS = new Set([
   'number', 'boolean', 'object', 'symbol', 'bigint'
 ])
 
+/** TypeScript 专属关键字（在 JS 关键字表之外补充），仅当 lang='typescript' 时着色。 */
+const TS_KEYWORDS = new Set([
+  'override', 'asserts', 'unique', 'out', 'in', 'global', 'using', 'accessor', 'abstract',
+  'declare', 'implements', 'namespace', 'enum', 'readonly', 'satisfies', 'infer', 'keyof'
+])
+
 const escapeHtml = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-/** 逐行轻量高亮：用块注释状态保证跨行注释着色，且每行 HTML 自闭合，便于加行号。 */
-function highlightLines(source) {
+/** 逐行轻量高亮：用块注释状态保证跨行注释着色，且每行 HTML 自闭合，便于加行号；lang 影响 TS 关键字集合。 */
+export function highlightLines(source, lang = 'javascript') {
   const state = { inBlock: false }
   return source.split('\n').map(line => {
     let out = '', i = 0
@@ -119,7 +194,7 @@ function highlightLines(source) {
       if (m) {
         const word = m[0]
         let cls = ''
-        if (KEYWORDS.has(word)) cls = 'tok-keyword'
+        if (KEYWORDS.has(word) || (lang === 'typescript' && TS_KEYWORDS.has(word))) cls = 'tok-keyword'
         else if (word.startsWith('@')) cls = 'tok-literal'
         else if (/^[A-Z]/.test(word)) cls = 'tok-type'
         else if (line[i + word.length] === '(') cls = 'tok-fn'
@@ -156,12 +231,28 @@ async function fetchSource(path) {
 
 /**
  * 安装源码查看器。需在 createDemoPage 生成 DOM 之后调用。
- * 返回 { open, close, isOpen }，并挂到演示页 api 上。
+ * 源码按 JavaScript / TypeScript 两类分组，顶部可切换语言；样式与资源仅在「全部」视图出现。
  */
 export function installSourceViewer({ page, title }) {
   const files = sourceFiles(page)
+  const stats = sourceStats(page)
   const cache = new Map()
-  let active = 0
+  const FILTERS = [
+    { id: 'all', label: '全部', count: stats.all },
+    { id: 'javascript', label: 'JavaScript', count: stats.javascript },
+    { id: 'typescript', label: 'TypeScript', count: stats.typescript }
+  ]
+  let lang = 'all'
+  let activePath = files[0].path
+
+  // 面板样式统一由 demo/source.css 提供；动态补 link 兜底，保证首页 / 演示页 / 文档站一致
+  if (!document.querySelector('link[data-source-viewer]')) {
+    const link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = '/demo/source.css'
+    link.dataset.sourceViewer = '1'
+    document.head.appendChild(link)
+  }
 
   const overlay = document.createElement('div')
   overlay.className = 'source-overlay'
@@ -170,7 +261,10 @@ export function installSourceViewer({ page, title }) {
   overlay.innerHTML = `
     <div class="source-panel" role="dialog" aria-modal="true" aria-label="查看源码">
       <div class="source-head">
-        <div class="source-head-title"><strong>查看源码</strong><span class="source-head-sub">${escapeHtml(title)} · ${files.length} 个文件</span></div>
+        <div class="source-head-title"><strong>查看源码</strong><span class="source-head-sub">${escapeHtml(title)} · ${stats.all} 个文件 · JS ${stats.javascript} / TS ${stats.typescript}</span></div>
+        <div class="source-langs" id="sourceLangs" role="group" aria-label="源码语言筛选">
+          ${FILTERS.map(item => `<button class="source-lang ${item.id === 'all' ? 'active' : ''}" data-lang="${item.id}" title="只看 ${item.label} 源码">${item.label}<span>${item.count}</span></button>`).join('')}
+        </div>
         <div class="source-head-actions">
           <button id="sourceCopy">复制源码</button>
           <button id="sourceOpen">新窗口打开</button>
@@ -194,34 +288,56 @@ export function installSourceViewer({ page, title }) {
   const pathEl = el('sourcePath')
   const footEl = el('sourceFoot')
 
-  fileList.innerHTML = files.map((file, index) => `
-    <button class="source-file ${index === 0 ? 'active' : ''}" data-index="${index}" title="${escapeHtml(file.note ?? '')}">
-      <span class="source-file-label">${escapeHtml(file.label)}</span>
-      <span class="source-file-path">${escapeHtml(file.path)}</span>
-    </button>`).join('')
+  const visible = () => lang === 'all' ? files : files.filter(file => file.lang === lang)
+  const activeFile = () => visible().find(file => file.path === activePath) ?? visible()[0]
+
+  const markActive = () => fileList.querySelectorAll('.source-file').forEach(button =>
+    button.classList.toggle('active', button.dataset.path === activePath))
+
+  /** 按语言分组渲染左侧清单，每个文件带 JS / TS / ·· 角标。 */
+  const renderFiles = () => {
+    fileList.innerHTML = sourceGroups(page, lang).map(group => `
+      <div class="source-group">
+        <div class="source-group-title" title="${escapeHtml(group.note)}">
+          <span class="source-group-dot lang-${group.id}"></span>${escapeHtml(group.label)}<span class="source-group-count">${group.files.length}</span>
+        </div>
+        ${group.files.map(file => `
+          <button class="source-file" data-path="${escapeHtml(file.path)}" title="${escapeHtml(file.note ?? '')}">
+            <span class="source-file-top">
+              <span class="source-file-label">${escapeHtml(file.label)}</span>
+              <span class="source-file-lang lang-${file.lang}">${langMeta(file.lang).short}</span>
+            </span>
+            <span class="source-file-path">${escapeHtml(file.path)}</span>
+          </button>`).join('')}
+      </div>`).join('')
+    markActive()
+  }
 
   const render = () => {
-    const file = files[active]
-    pathEl.textContent = `/${file.path}`
-    footEl.textContent = file.note ? `${file.label} · ${file.note}` : file.label
-    fileList.querySelectorAll('.source-file').forEach(button =>
-      button.classList.toggle('active', Number(button.dataset.index) === active))
+    const file = activeFile()
+    activePath = file.path
+    const meta = langMeta(file.lang)
+    pathEl.innerHTML = `<span class="source-lang-badge lang-${file.lang}">${escapeHtml(meta.label)}</span>` +
+      `<span class="source-path-text">/${escapeHtml(file.path)}</span><span class="source-line-count" id="sourceLineCount"></span>`
+    footEl.textContent = `${file.label} · ${meta.label}${file.note ? ' · ' + file.note : ''}`
+    markActive()
     const source = cache.get(file.path)
     if (source === undefined) {
       codeEl.innerHTML = '<div class="src-loading">正在读取源码…</div>'
       return
     }
-    const lines = highlightLines(source)
+    const lines = highlightLines(source, file.lang)
     codeEl.innerHTML = lines.map((line, index) =>
       `<div class="src-line"><span class="src-no">${index + 1}</span><span class="src-text">${line || ' '}</span></div>`).join('')
+    el('sourceLineCount').textContent = `${lines.length} 行`
     el('sourceCode').scrollTop = 0
-    fileList.querySelectorAll('.source-file')[active]?.scrollIntoView({ block: 'nearest' })
+    fileList.querySelector('.source-file.active')?.scrollIntoView({ block: 'nearest' })
   }
 
-  const select = async index => {
-    active = index
+  const select = async path => {
+    activePath = path
     render()
-    const file = files[active]
+    const file = activeFile()
     if (cache.has(file.path)) return
     try {
       const source = await fetchSource(file.path)
@@ -229,17 +345,33 @@ export function installSourceViewer({ page, title }) {
     } catch (error) {
       cache.set(file.path, `// 读取失败：/${file.path}\n// ${error.message}`)
     }
-    if (active === index) render()
+    if (activePath === path) render()
+  }
+
+  /** 切换语言：重建分组清单，若当前文件被过滤掉则自动选中该语言第一个文件。 */
+  const setLang = next => {
+    if (!FILTERS.some(item => item.id === next)) return
+    lang = next
+    el('sourceLangs').querySelectorAll('.source-lang').forEach(button =>
+      button.classList.toggle('active', button.dataset.lang === lang))
+    renderFiles()
+    const list = visible()
+    if (!list.some(file => file.path === activePath)) activePath = list[0].path
+    select(activePath)
   }
 
   fileList.addEventListener('click', event => {
     const button = event.target.closest('.source-file')
-    if (button) select(Number(button.dataset.index))
+    if (button) select(button.dataset.path)
+  })
+  el('sourceLangs').addEventListener('click', event => {
+    const button = event.target.closest('.source-lang')
+    if (button) setLang(button.dataset.lang)
   })
 
   const open = () => {
     overlay.hidden = false
-    select(active)
+    select(activePath)
     el('sourceClose').focus()
   }
   const close = () => { overlay.hidden = true }
@@ -262,21 +394,36 @@ export function installSourceViewer({ page, title }) {
     } catch { return false }
   }
   el('sourceCopy').addEventListener('click', async () => {
-    const source = cache.get(files[active].path)
+    const file = activeFile()
+    const source = cache.get(file.path)
     if (source === undefined) return
     footEl.textContent = (await copyText(source))
-      ? `已复制 /${files[active].path}（${source.split('\n').length} 行）`
+      ? `已复制 /${file.path}（${source.split('\n').length} 行 · ${langMeta(file.lang).label}）`
       : '复制失败：浏览器未授权剪贴板，请手动选中代码复制'
   })
-  el('sourceOpen').addEventListener('click', () => window.open(`/${files[active].path}`, '_blank', 'noopener'))
+  el('sourceOpen').addEventListener('click', () => window.open(`/${activeFile().path}`, '_blank', 'noopener'))
   document.addEventListener('keydown', event => {
     if (!isOpen()) return
     // 面板打开时吞掉按键，避免画布的 window 级监听（撤销 / 方向键移动 / 删除）误触发
     event.stopPropagation()
     if (event.key === 'Escape') close()
-    else if (event.key === 'ArrowDown') { event.preventDefault(); select(Math.min(files.length - 1, active + 1)) }
-    else if (event.key === 'ArrowUp') { event.preventDefault(); select(Math.max(0, active - 1)) }
+    else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const list = visible()
+      const index = list.findIndex(file => file.path === activePath)
+      const next = event.key === 'ArrowDown' ? Math.min(list.length - 1, index + 1) : Math.max(0, index - 1)
+      select(list[next].path)
+    }
   })
 
-  return { open, close, isOpen, files, get activeFile() { return files[active].path } }
+  renderFiles()
+  render()
+
+  return {
+    open, close, isOpen, files, stats, setLang,
+    groups: () => sourceGroups(page, lang),
+    get lang() { return lang },
+    get activeFile() { return activeFile().path },
+    get activeLang() { return activeFile().lang }
+  }
 }

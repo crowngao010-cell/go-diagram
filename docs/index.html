@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>go-diagram · 插件文档</title>
+  <link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+  <div class="doc-topbar">
+    <span class="brand">go-diagram <small>插件文档</small></span>
+    <a href="/index.html">演示站</a>
+    <a href="/docs/playground.html">插件演练场</a>
+    <span class="spacer"></span>
+    <div class="doc-search">
+      <input type="search" id="docSearch" placeholder="搜索插件文档…" autocomplete="off" aria-label="搜索文档">
+      <div class="doc-search-results" id="searchResults" hidden></div>
+    </div>
+    <button id="viewSource" title="查看文档站与插件机制源码">查看源码</button>
+    <label>主题 <select id="themeSelect">
+      <option value="light">浅色</option><option value="dark">深色</option>
+      <option value="high-contrast">高对比度</option><option value="ocean">海洋</option>
+    </select></label>
+  </div>
+  <div class="doc-layout">
+    <aside class="doc-sidebar" id="docSidebar"></aside>
+    <main class="doc-main" id="docMain"></main>
+    <aside class="doc-toc" id="docToc"></aside>
+  </div>
+  <script type="module" src="/docs/app.js"></script>
+</body>
+</html>
