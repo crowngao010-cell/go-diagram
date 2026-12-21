@@ -14,7 +14,7 @@ export type NodeRendererFn = (
 export type NodeDefsRendererFn = (defs: SVGDefsElement, node: NodeData) => void
 export type LinkRendererFn = (
   root: SVGGElement, link: LinkData, from: NodeData, to: NodeData,
-  fromCenter: Point, toCenter: Point, epoch: number, selected?: boolean, obstacles?: Rect[]
+  fromCenter: Point, toCenter: Point, epoch: number, selected?: boolean, obstacles?: Rect[], crossings?: Point[][]
 ) => LabelPainter | undefined
 export type GroupRendererFn = (root: SVGGElement, group: GroupData, bounds: Bounds, scale?: number) => void
 

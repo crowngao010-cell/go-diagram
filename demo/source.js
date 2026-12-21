@@ -73,6 +73,12 @@ export const PAGE_SOURCES = {
     { path: 'src/layout/simple.ts', label: '基础布局', note: 'Grid / Circular / Tree' },
     { path: 'src/layout/Layout.ts', label: '布局导出', note: '布局模块统一出口' }
   ],
+  editor: [
+    { path: 'demo/pages/editor.js', label: '编辑示例', note: '端口与快捷键' },
+    { path: 'src/core/editing.ts', label: '手势', note: '节点变换与重连' },
+    { path: 'src/model/ports.ts', label: '端口', note: '坐标和连接规则' },
+    { path: 'src/view/bridges.ts', label: '跨线桥', note: '线段相交与弧线' }
+  ],
   nodes: [
     { path: 'demo/pages/nodes.js', label: '页面逻辑', note: '形状画廊、复杂内容、图标源与增删动画' },
     { path: 'src/view/nodeRenderer.ts', label: '节点渲染器', note: '形状、裁剪、文本换行、选中 halo、锚点与 ARIA' },

@@ -30,7 +30,19 @@ export type NodeIcon = {
   color?: string
 }
 
+export type PortData = {
+  id: string
+  position: 'left' | 'right' | 'top' | 'bottom'
+  offset?: number
+  direction?: 'in' | 'out' | 'both'
+  type?: string
+  color?: string
+  maxConnections?: number
+}
+
 export type NodeData = {
+  ports?: PortData[]
+  angle?: number
   id: string
   x: number
   y: number

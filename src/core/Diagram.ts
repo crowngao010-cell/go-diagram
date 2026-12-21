@@ -1,3 +1,4 @@
+import { bindEditing, Shortcuts } from './editing'
 import { DiagramViewModel, Clipboard } from './DiagramViewModel'
 import { ContextMenu, ContextMenuItem, ContextMenuProvider } from './contextMenu'
 import { DiagramRenderer, RenderOverlay, GuideLine } from '../view/DiagramRenderer'
@@ -40,6 +41,20 @@ const MAX_SCALE = 3
 const clampScale = (value: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, value))
 
 export class Diagram {
+    readonly shortcuts = new Shortcuts()
+
+    setConnectionValidator(validate?: DiagramViewModel['validator']) {
+        this.vm.validator = validate
+    }
+
+    updateLink(id: string, changes: Partial<LinkData>) {
+        this.vm.updateLink(id, changes)
+    }
+
+    updateSelection(changes: Partial<Omit<NodeData, 'id'>>) {
+        this.vm.updateNodes(new Map(this.selection.nodes.map(id => [id, changes])))
+    }
+
     private svg: SVGSVGElement
     private host: HTMLElement
     private vm: DiagramViewModel
@@ -93,8 +108,12 @@ export class Diagram {
         this.renderer = new DiagramRenderer(this.svg, this.vm)
         this.menu = new ContextMenu(host, () => this.defaultMenuItems(), this.menuProviders)
 
-        this.disposers.push(this.vm.on('changed', () => this.render()))
+        this.disposers.push(this.vm.on('changed', () => {
+            this.renderer.cancelTransitions()
+            this.render()
+        }))
         this.disposers.push(this.vm.on('selectionChanged', () => this.render()))
+        this.disposers.push(bindEditing(this, this.svg, () => this.renderer.interruptLayout()))
         this.disposers.push(bindInteractions(this.createHost()))
         this.render()
     }
@@ -135,7 +154,7 @@ export class Diagram {
             copySelected: () => { this.clipboard = this.vm.copySelection() },
             cutSelected: () => { this.clipboard = this.vm.cutSelection() },
             paste: () => this.vm.paste(this.clipboard),
-            canLink: (from, to) => this.vm.canLink(from, to),
+            canLink: (from, to) => this.vm.canConnect({ id: '', from, to }),
             addLink: (from, to) => this.addLink({ id: `go-link-${++this.linkSeq}`, from, to, arrow: 'end' }),
             nodeAt: (clientX, clientY) => {
                 const element = document.elementFromPoint(clientX, clientY) as Element | null
@@ -197,6 +216,7 @@ export class Diagram {
     destroy() {
         if (this.destroyed) return
         this.destroyed = true
+        this.renderer.cancelTransitions()
         this.disposers.forEach(dispose => dispose())
         this.disposers = []
         this.menu.destroy()

@@ -27,3 +27,5 @@ export * from './lineStyle/LineStyle'
 export * from './theme/Theme'
 export * from './route/Route'
 export * from './adapters/framework'
+
+export * from './core/editing'

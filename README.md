@@ -10,7 +10,7 @@
 
 | 版本 | 技术栈 | 测试 | 运行时依赖 | 默认主题 |
 |:---:|:---:|:---:|:---:|:---:|
-| **v1.0.0** | TypeScript · SVG | **225 / 225 PASS** | **0** | 浅色（可切换） |
+| **v1.2.0** | TypeScript · SVG | **231 / 231 PASS** | **0** | 浅色（可切换） |
 
 > [!NOTE]
 > **v1.0 已完成**：工程化地基（schema 校验 / 增量历史 / 测试体系）、渲染与规模化（增量渲染 / 视口裁剪 / 连线路由 / 主题）、交互与可达性（PointerEvent / 对齐 / 键盘 / 导出增强）、生态与插件化（统一 `Registry<T>` / 插件机制 / 渲染器与工具注册 / React · Vue 适配）。
@@ -42,7 +42,7 @@
 | 编辑 | 框选 / 多选 · 建连校验 · 复制粘贴 · 撤销重做 · 参考线吸附 · 键盘 / ARIA |
 | 组合 | 嵌套组合 · 展开 / 收起 · 组内约束与布局 · 连线重映射 |
 | 生态 | 10 套 `Registry<T>` · `installPlugin()` · React / Vue 适配 · 插件文档站与演练场 |
-| 工程 | schema 校验与迁移 · 增量历史 · 225 条用例 · 500 节点基准 · SVG / PNG / PDF 导出 |
+| 工程 | schema 校验与迁移 · 增量历史 · 231 条用例 · 500 节点基准 · SVG / PNG / PDF 导出 |
 
 ## 当前能力
 
@@ -69,7 +69,7 @@
 
 ### 工程与生态
 
-- **v0.5 工程地基**：`validateDiagram()` / `assertValidDiagram()` / `migratePayload()` 统一校验与旧字段迁移；`History` 用实体级增量补丁替代全量快照（手势级 `pending` 语义）；`tests/` 下 225 条用例含 DOM mock 与 `scripts/run-tests.mjs` 一键 runner
+- **v0.5 工程地基**：`validateDiagram()` / `assertValidDiagram()` / `migratePayload()` 统一校验与旧字段迁移；`History` 用实体级增量补丁替代全量快照（手势级 `pending` 语义）；`tests/` 下 231 条用例含 DOM mock 与 `scripts/run-tests.mjs` 一键 runner
 - **v0.6 渲染与规模化**：`DiagramRenderer` 增量渲染（按 id + signature diff 复用 DOM）、视口裁剪与 `RenderStats`、`routers` 4 种连线路由、4 款主题 token、`textWrap` 三模式与复杂内容自适应
 - **v0.7 交互与可达性**：PointerEvent 统一鼠标/触屏与双指缩放（已修复原型 getter 丢坐标问题）、网格吸附与参考线、包围盒相交框选、键盘方向键 / 焦点环 / ARIA、SVG·PNG·PDF 导出增强
 - **v1.0 生态**：统一 `Registry<T>` 基类覆盖 10 套注册表、`installPlugin()` / `createPlugin()` 插件机制、`renderers` / `tools` 自定义渲染器与工具、`createAdapter()` / `createReactComponent()` / `createVueComponent()` 框架适配
@@ -105,7 +105,45 @@ flowchart TB
 
 ---
 
+## v1.2 交互编辑
+
+运行 npm run dev，打开 [连接与变换](pages/editor.html)，可查看完整示例和源码。开发与构建使用 Node 18.20 或更高版本。
+
+- 布局过渡采用同一帧的节点位置计算端点和组合边界。setTransitionDuration(0) 关闭过渡。超过 1000 个节点时直接显示布局结果。
+- NodeData.ports 支持 id、position（left/right/top/bottom）、offset（0 到 1）、direction（in/out/both）、type、color 和 maxConnections。LinkData.fromPort/toPort 引用节点内部端口 ID。已有无端口数据仍支持节点锚点。
+- 拖动端口建连，选中连线后拖动端点重连。双击线段插入世界坐标拐点，拖动修改，Alt 点击移除。points 非空时采用手动折线。bridge 为 true 时在直线、折线交叉处绘制跨线桥。
+- 双击节点或 Shift 双击线段编辑文字。Shift 多选后拖方柄缩放、圆柄旋转。Shift 等比或按 15° 吸附，Alt 中心缩放，Esc 取消。新手势需要 Pointer Events。
+- 快捷键在画布聚焦时启用。register 返回解绑函数。
+
+```ts
+diagram.setConnectionValidator(({ source, target }) => source.id !== target.id)
+diagram.updateLink('edge', { fromPort: 'out', toPort: 'in', bridge: true })
+diagram.updateSelection({ fill: '#1260aa' })
+const off = diagram.shortcuts.register('Ctrl+D', () => {
+  diagram.copy()
+  diagram.paste()
+})
+// 组件卸载时调用 off() 和 diagram.destroy()
+```
+
 ## 快速开始
+
+发布后使用 `npm install go-diagram`。本地在项目目录执行 `npm pack`，在消费项目中执行 `npm install /path/to/go-diagram-1.2.0.tgz`。
+
+```ts
+import { Diagram } from 'go-diagram'
+
+new Diagram('#diagram', {
+  nodes: [{ id: 'start', text: '开始', x: 40, y: 40 }],
+  links: []
+})
+```
+
+容器需有明确宽高。CommonJS 使用 `require('go-diagram')`。浏览器可用普通 script 加载 `dist/go-diagram.umd.js`，通过 `GoDiagram.Diagram` 创建实例。运行环境需支持 structuredClone。
+
+维护者登录 npm 官方仓库后，在项目目录执行 `npm publish`。发布前自动运行类型检查、单元测试与构建。
+
+### 本地开发
 
 ```bash
 yarn install
@@ -116,9 +154,9 @@ yarn dev
 
 | 命令 | 作用 |
 |---|---|
-| `yarn build` | tsc 编译，产物输出到 `dist/` |
+| `yarn build` | 生成 ESM、CommonJS、UMD 和类型声明，输出到 `dist/` |
 | `yarn test` | `tsc --noEmit` 类型检查 |
-| `yarn test:unit` | 全量单元 / 渲染 / 交互断言（225 条，输出 PASS / FAIL 计数） |
+| `yarn test:unit` | 全量单元 / 渲染 / 交互断言（231 条，输出 PASS / FAIL 计数） |
 | `yarn bench` | 500 节点性能基准（渲染 / 布局 / 历史 / 交互 / 快照 / Overview） |
 | `yarn gen:data` | 重新生成 100 / 500 / 1000 / 5000 节点基准数据 |
 | `yarn smoke:docs` | Chrome CDP 端到端校验插件文档站（需 9222 调试端口） |
@@ -538,7 +576,7 @@ index.html                      演示站导航首页
 pages/*.html                    7 个按功能分类的演示页
 demo/                           演示站共享样式、数据、预置节点、源码查看器（source.js + source.css）与各页脚本
 docs/                           插件文档站（7 章文档 + 演练场 + 4 个示例插件）
-tests/                          225 条用例、DOM mock、测试数据与 500 节点基准脚本
+tests/                          231 条用例、DOM mock、测试数据与 500 节点基准脚本
 scripts/sync-icons.mjs          同步 icones.js.org 图标集到 public/data（yarn icons:sync）
 scripts/gen-test-data.mjs       确定性生成 100/500/1000/5000 节点基准数据
 scripts/run-tests.mjs           esbuild 打包测试入口后由 Node 执行
@@ -607,7 +645,7 @@ package.json                    scripts 与 iconSources 默认配置
 
 ### v0.5 — 工程化地基（已完成）
 
-- [x] **测试体系**：`tests/harness.ts` 轻量断言 + DOM mock，`scripts/run-tests.mjs` 用 esbuild 打包后 Node 执行；225 条用例覆盖 schema / 增量历史 / ViewModel / 布局 / 注册表 / 主题 / 路由 / 增量渲染 / 组合 / 交互 / 导出 / 适配 / 持久化 / 数据集 / 视图工具
+- [x] **测试体系**：`tests/harness.ts` 轻量断言 + DOM mock，`scripts/run-tests.mjs` 用 esbuild 打包后 Node 执行；231 条用例覆盖 schema / 增量历史 / ViewModel / 布局 / 注册表 / 主题 / 路由 / 增量渲染 / 组合 / 交互 / 导出 / 适配 / 持久化 / 数据集 / 视图工具
 - [x] **schema 校验与版本迁移**：`validateDiagram()` / `diagramErrors()` / `assertValidDiagram()`、`validateSnapshot()`、`migratePayload()`；`load` / `restore` / `loadFromURL` 统一走校验，脏数据被拒绝且不改动当前画布
 - [x] **撤销重做增量历史**：`History` 按实体 id 序列化并计算 diff 补丁，支持手势级 pending、undo / redo / reset 与 `HistoryStats` 内存统计
 - [x] **版本与发布准备**：`package.json` 版本、`types` / `files` 字段与完整脚本集
@@ -847,3 +885,4 @@ diagram.layout('concentric', { ringBy: 'group', maxPerRing: 8, startAngle: -Math
 [返回顶部](#go-diagram) · [特性速览](#特性速览) · [插件文档站](#插件文档站) · [演示站](#演示站按功能分类)
 
 </div>
+

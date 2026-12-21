@@ -47,6 +47,7 @@ export function validateDiagram(data: unknown): ValidationIssue[] {
   const nodes = data.nodes as unknown[]
   const links = (data.links ?? []) as unknown[]
   const groups = (data.groups ?? []) as unknown[]
+  const ports = new Map<string, Set<string>>()
   const nodeIds = new Set<string>()
   const linkIds = new Set<string>()
   const groupIds = new Set<string>()
@@ -58,6 +59,21 @@ export function validateDiagram(data: unknown): ValidationIssue[] {
     if (typeof id !== 'string' || !id) { add(`${path}.id`, 'NODE_ID', '节点 id 必须是非空字符串'); return }
     if (nodeIds.has(id)) add(`${path}.id`, 'DUPLICATE_NODE_ID', `节点 id 重复：${id}`)
     nodeIds.add(id)
+    if (raw.angle !== undefined && !finite(raw.angle)) add(path, 'ANGLE', '旋转角必须是有限数字')
+    if (raw.ports !== undefined) {
+      const ids = new Set<string>()
+      ports.set(id, ids)
+      if (!Array.isArray(raw.ports)) add(path, 'PORTS', '端口必须是数组')
+      else raw.ports.forEach((port, i) => {
+        if (!isRecord(port) || typeof port.id !== 'string' || !port.id || ids.has(port.id) ||
+          !['left','right','top','bottom'].includes(String(port.position)) ||
+          (port.direction !== undefined && !['in','out','both'].includes(String(port.direction))) ||
+          (port.offset !== undefined && (!finite(port.offset) || port.offset < 0 || port.offset > 1)) ||
+          (port.maxConnections !== undefined && (!finite(port.maxConnections) || !Number.isInteger(port.maxConnections) || port.maxConnections < 0))) {
+          add(path + '.ports[' + i + ']', 'PORT', '端口配置无效或 id 重复')
+        } else ids.add(port.id)
+      })
+    }
     if (!finite(raw.x)) add(`${path}.x`, 'NODE_X', 'x 必须是有限数字')
     if (!finite(raw.y)) add(`${path}.y`, 'NODE_Y', 'y 必须是有限数字')
     for (const key of ['width', 'height']) {
@@ -83,6 +99,12 @@ export function validateDiagram(data: unknown): ValidationIssue[] {
     if (typeof id !== 'string' || !id) { add(`${path}.id`, 'LINK_ID', '连线 id 必须是非空字符串'); return }
     if (linkIds.has(id)) add(`${path}.id`, 'DUPLICATE_LINK_ID', `连线 id 重复：${id}`)
     linkIds.add(id)
+    for (const side of ['from','to']) {
+      const port = raw[side + 'Port']
+      if (port !== undefined && !ports.get(String(raw[side]))?.has(String(port))) add(path, 'LINK_PORT', '端口不存在')
+    }
+    if (raw.points !== undefined && (!Array.isArray(raw.points) ||
+      raw.points.some(p => !isRecord(p) || !finite(p.x) || !finite(p.y)))) add(path, 'POINTS', '拐点坐标无效')
     if (typeof raw.from !== 'string' || !nodeIds.has(raw.from)) add(`${path}.from`, 'LINK_FROM', `端点不存在：${String(raw.from)}`)
     if (typeof raw.to !== 'string' || !nodeIds.has(raw.to)) add(`${path}.to`, 'LINK_TO', `端点不存在：${String(raw.to)}`)
     if (raw.from === raw.to) add(`${path}.to`, 'LINK_SELF_LOOP', '不允许自环', 'warning')

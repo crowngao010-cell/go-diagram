@@ -44,7 +44,7 @@ export function renderGroup(root: SVGGElement, group: GroupData, bounds: Bounds,
       fill: theme.group.labelBackground, stroke: color, 'stroke-width': '1',
       'data-group-handle': group.id, 'data-group-toggle': group.id
     })
-    badge.style.cursor = 'move'
+    badge.style.cursor = 'inherit'
     frame.appendChild(badge)
 
     const text = svgElement('text', {

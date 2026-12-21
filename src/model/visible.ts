@@ -106,3 +106,19 @@ export function visibleGraph(data: DiagramData): VisibleGraph {
   }
   return { nodes, links, collapsed: collapsedGroups.map(group => group.id) }
 }
+
+export function layoutFrame(data: DiagramData, source: Map<string, {x:number; y:number}>, progress: number): DiagramData {
+  const nodes = data.nodes.map(node => {
+    const old = source.get(node.id)
+    if (!old) return node
+    return {
+      ...node,
+      x: old.x + (node.x - old.x) * progress,
+      y: old.y + (node.y - old.y) * progress
+    }
+  })
+  const groups = data.groups?.map(group => ({
+    ...group, bounds: computeGroupBounds({ ...data, nodes }, group)
+  }))
+  return { ...data, nodes, groups }
+}

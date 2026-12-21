@@ -1,3 +1,5 @@
+import { bridgePath } from './bridges'
+import { portPoint, rotatePoint } from '../model/ports'
 import { LinkData, NodeData, Point } from '../model/types'
 import { animations, animationClassName } from '../animation/Animation'
 import { lineStyles } from '../lineStyle/LineStyle'
@@ -29,18 +31,17 @@ export function renderLink(
   toCenter: Point,
   epoch: number,
   selected = false,
-  obstacles: Rect[] = []
+  obstacles: Rect[] = [],
+  crossings?: Point[][]
 ): LabelPainter | undefined {
   const theme = getTheme()
-  const start = boundaryPoint(from, toCenter)
-  const end = boundaryPoint(to, fromCenter)
+  const route = linkRoute(link, from, to, fromCenter, toCenter, obstacles)
+  const start = route.points[0]
+  const end = route.points[route.points.length - 1]
   const color = selected ? theme.node.selectionStroke : (link.stroke ?? theme.link.stroke)
   const baseWidth = selected ? (link.strokeWidth ?? theme.link.strokeWidth) + 1.5 : (link.strokeWidth ?? theme.link.strokeWidth)
-  const route = routers.route(link.route, {
-    from, to, fromCenter, toCenter, start, end, obstacles,
-    ...(link.routeOptions ? { options: link.routeOptions } : {})
-  })
-  const straight = route.kind === 'line'
+  const bridge = crossings && route.kind !== 'cubic'
+  const straight = route.kind === 'line' && !bridge
 
   // 线型解析：lineType 优先，dashed 作为旧版兼容，未指定时为实线
   const styleName = link.lineType ?? (link.dashed ? 'dashed' : 'solid')
@@ -63,7 +64,7 @@ export function renderLink(
       attrs.x1 = String(shifted.points[0].x); attrs.y1 = String(shifted.points[0].y)
       attrs.x2 = String(shifted.points[1].x); attrs.y2 = String(shifted.points[1].y)
     } else {
-      attrs.d = routeToPath(shifted)
+      attrs.d = bridge ? bridgePath(shifted.points, crossings!) : routeToPath(shifted)
       attrs.fill = 'none'
     }
     const line = svgElement(straight ? 'line' : 'path', attrs)
@@ -85,7 +86,7 @@ export function renderLink(
         attrs.x1 = String(start.x); attrs.y1 = String(start.y)
         attrs.x2 = String(end.x); attrs.y2 = String(end.y)
       } else {
-        attrs.d = routeToPath(route); attrs.fill = 'none'
+        attrs.d = bridge ? bridgePath(route.points, crossings!) : routeToPath(route); attrs.fill = 'none'
       }
       const flow = svgElement(straight ? 'line' : 'path', attrs)
       applyAnimation(flow, animationClassName(animation.name), animation.duration, link.animationSpeed, epoch)
@@ -131,6 +132,14 @@ export function renderLink(
   }
   root.appendChild(svgElement(straight ? 'line' : 'path', hitAttrs))
 
+  if (selected) {
+    const handles = [start, ...(link.points ?? []), end]
+    handles.forEach((p, i) => root.appendChild(svgElement('circle', {
+      cx: String(p.x), cy: String(p.y), r: '6', fill: 'white', stroke: color,
+      'data-link-id': link.id, cursor: 'move',
+      'data-bend': i === 0 ? 'from' : i === handles.length - 1 ? 'to' : String(i - 1)
+    })))
+  }
   return link.label
     ? (placed, target) => renderLabel(target ?? root, link, start, end, obstacles, placed, theme, route)
     : undefined
@@ -252,4 +261,23 @@ function findLabelSpotOnRoute(route: RouteResult, base: number, width: number, h
     }
   }
   return routePointAt(route, base)
+}
+
+export function linkRoute(link: LinkData, from: NodeData, to: NodeData,
+  fromCenter: Point, toCenter: Point, obstacles: Rect[]) {
+  function endpoint(node: NodeData, id: string | undefined, center: Point, toward: Point) {
+    const port = node.ports?.find(item => item.id === id)
+    if (port) return portPoint(node, port)
+    const angle = node.angle ?? 0
+    return rotatePoint(boundaryPoint(node, rotatePoint(toward, center, -angle)), center, angle)
+  }
+  const start = endpoint(from, link.fromPort, fromCenter, link.points?.[0] ?? toCenter)
+  const end = endpoint(to, link.toPort, toCenter, link.points?.[link.points.length - 1] ?? fromCenter)
+  const route: RouteResult = link.points?.length
+    ? { kind: 'polyline', points: [start, ...link.points, end] }
+    : routers.route(link.route, {
+    from, to, fromCenter, toCenter, start, end, obstacles,
+    ...(link.routeOptions ? { options: link.routeOptions } : {})
+  })
+  return route
 }

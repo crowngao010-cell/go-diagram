@@ -2,6 +2,7 @@ import { summary } from './harness'
 
 // 导入即注册用例；顺序即执行顺序
 import './schema.test'
+import './editing.test'
 import './history.test'
 import './viewmodel.test'
 import './layout.test'

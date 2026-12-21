@@ -1,16 +1,29 @@
 {
     "name": "go-diagram",
-    "version": "1.0.0",
+    "version": "1.2.0",
     "type": "module",
     "license": "MIT",
     "description": "基于 TypeScript、MVVM 与 SVG 的可扩展交互式图编辑器",
     "types": "./dist/index.d.ts",
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.js",
+    "unpkg": "./dist/go-diagram.umd.js",
+    "exports": {
+        ".": {
+            "import": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+            "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+        },
+        "./package.json": "./package.json"
+    },
+    "publishConfig": { "registry": "https://registry.npmjs.org/", "access": "public" },
     "files": [
         "dist",
         "README.md"
     ],
     "scripts": {
-        "build": "tsc",
+        "build": "vite build --config vite.lib.mjs && tsc --emitDeclarationOnly && node scripts/package-types.mjs",
+        "prepack": "npm run build",
+        "prepublishOnly": "npm test && npm run test:unit",
         "dev": "vite",
         "test": "tsc --noEmit",
         "test:unit": "node scripts/run-tests.mjs",

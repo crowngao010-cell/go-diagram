@@ -16,6 +16,10 @@ export type LinkLabel = {
 
 export type LinkData = {
   id: string
+  fromPort?: string
+  toPort?: string
+  points?: import('./base').Point[]
+  bridge?: boolean
   from: string
   to: string
   stroke?: string

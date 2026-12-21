@@ -6,6 +6,7 @@
 /go-diagram
 /bin/
 /dist/
+/*.tgz
 
 # Test & coverage
 *.test

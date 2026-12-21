@@ -1,3 +1,4 @@
+import { portPoint } from '../model/ports'
 import { NodeData } from '../model/types'
 import { animations, animationClassName } from '../animation/Animation'
 import { icons } from '../icon/Icon'
@@ -124,7 +125,27 @@ export function renderNode(
     layoutTextAndIcon(clipped, node, width, height)
   }
 
-  if (selected) renderAnchors(content, node, width, height)
+  if (node.angle) group.setAttribute('transform',
+    `translate(${node.x} ${node.y}) rotate(${node.angle} ${width / 2} ${height / 2})`)
+  for (const port of node.ports ?? []) {
+    const p = portPoint({ ...node, x: 0, y: 0, angle: 0 }, port)
+    group.appendChild(svgElement('circle', {
+      cx: String(p.x), cy: String(p.y), r: '6', 'data-port': port.id,
+      fill: port.color ?? '#0284c7', stroke: 'white', 'stroke-width': '2', cursor: 'crosshair'
+    }))
+  }
+  if (selected && !node.ports?.length) renderAnchors(content, node, width, height)
+  if (selected) {
+    for (const handle of ['nw','n','ne','e','se','s','sw','w','rotate']) {
+      const x = handle === 'rotate' ? width / 2 : handle.includes('w') ? -10 : handle.includes('e') ? width + 10 : width / 2
+      const y = handle === 'rotate' ? -32 : handle.includes('n') ? -10 : handle.includes('s') ? height + 10 : height / 2
+      group.appendChild(svgElement('rect', {
+        x: String(x - 4), y: String(y - 4), width: '8', height: '8',
+        rx: handle === 'rotate' ? '4' : '1', 'data-transform': handle,
+        fill: 'white', stroke: '#0284c7', cursor: handle === 'rotate' ? 'move' : handle + '-resize'
+      }))
+    }
+  }
   root.appendChild(group)
   return group
 }

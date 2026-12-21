@@ -1,3 +1,4 @@
+import { ConnectionValidator, validConnection } from '../model/ports'
 import { Bounds, DiagramData, GroupData, LinkData, NodeData, Point } from '../model/types'
 import {
   clampNodeToBounds, computeGroupBounds, constraintBounds, groupDescendants,
@@ -291,7 +292,7 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     const node = this.getNode(id)
     if (!node) return
     this.snapshot()
-    Object.assign(node, changes)
+    Object.assign(node, structuredClone(changes), { id })
     this.changed()
   }
 
@@ -318,9 +319,38 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     this.emit('nodeDeleted', { id })
   }
 
+  validator?: ConnectionValidator
+
+  canConnect(link: LinkData) {
+    return validConnection(this.data, link, this.validator)
+  }
+
+  updateLink(id: string, changes: Partial<LinkData>) {
+    const link = this.getLink(id)
+    if (!link) return
+    const next = { ...link, ...structuredClone(changes), id }
+    if (['from', 'to', 'fromPort', 'toPort'].some(key => key in changes) && !this.canConnect(next)) {
+      throw new Error('Invalid link')
+    }
+    this.snapshot()
+    Object.assign(link, next)
+    this.changed()
+  }
+
+  updateNodes(changes: Map<string, Partial<NodeData>>) {
+    if (!changes.size) return
+    this.snapshot()
+    for (const node of this.data.nodes) {
+      const patch = changes.get(node.id)
+      if (patch) Object.assign(node, structuredClone(patch), { id: node.id })
+    }
+    refreshGroups(this.data, true)
+    this.changed()
+  }
+
   addLink(link: LinkData) {
     if (this.getLink(link.id)) throw new Error(`Link already exists: ${link.id}`)
-    if (!this.canLink(link.from, link.to)) throw new Error('Invalid link: self-loop, duplicate or missing endpoint')
+    if (!this.canConnect(link)) throw new Error('Invalid link: self-loop, duplicate or missing endpoint')
     this.snapshot()
     this.data.links.push(structuredClone(link))
     this.changed()
@@ -470,6 +500,7 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
       .map(link => ({
         ...structuredClone(link),
         id: freshId(link.id),
+        points: link.points?.map(p => ({ x: p.x + offset, y: p.y + offset })),
         from: remap.get(link.from) ?? link.from,
         to: remap.get(link.to) ?? link.to
       }))

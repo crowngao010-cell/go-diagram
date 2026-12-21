@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>连接与变换 · go-diagram</title>
+  <link rel="stylesheet" href="/demo/demo.css">
+  <style>
+    body { display:flex; flex-direction:column; height:100dvh; background:#fff; color:#183449; margin:0 }
+    header, footer { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:14px 20px }
+    header { border-bottom:1px solid #dce6ef }
+    header a { color:#1260aa; text-decoration:none; margin-right:12px }
+    header button { background:#eff5fa; color:#183449; padding:8px 12px; border:0; border-radius:6px }
+    header button:hover { background:#d5eaff }
+    #stage { flex:1; min-height:180px; overflow:hidden }
+    footer { font-size:13px; line-height:1.8; border-top:1px solid #dce6ef }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/">← go-diagram</a><strong>连接与变换</strong>
+    <button id="layout">切换布局</button><button id="color">选区换色</button>
+    <button id="undo">撤销</button><button id="redo">重做</button>
+    <button id="reset">重置</button><button id="viewSource">查看源码</button>
+  </header>
+  <div id="stage"></div>
+  <footer>
+    <div>从蓝色输出拖到绿色输入，预览变绿即可松开。每个输入限一条线。选中线后拖端点重连，双击加拐点，Alt 点击删除拐点，Shift 双击修改标签。<br>
+    双击节点改名，Shift 多选，拖方块缩放、圆柄旋转。Shift 等比或按 15° 旋转，Alt 中心缩放，Ctrl+D 复制，Esc 取消。</div>
+  </footer>
+  <script type="module" src="/demo/pages/editor.js"></script>
+</body>
+</html>

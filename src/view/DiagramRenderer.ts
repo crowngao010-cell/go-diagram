@@ -1,3 +1,4 @@
+import { visibleGraph, layoutFrame } from '../model/visible'
 import { DiagramViewModel } from '../core/DiagramViewModel'
 import { Point } from '../model/types'
 import { animations, animationClassName } from '../animation/Animation'
@@ -5,7 +6,7 @@ import { icons } from '../icon/icons'
 import { renderIconDefs } from '../icon/IconLibrary'
 import { getTheme, themes } from '../theme/Theme'
 import { DEFAULT_W, DEFAULT_H, NS, nodeCenter, svgElement } from './geometry'
-import { Rect, LabelPainter } from './linkRenderer'
+import { linkRoute, Rect, LabelPainter } from './linkRenderer'
 import { applyAnimation } from './styling'
 import { ContentActionEvent } from './contentRenderer'
 import { renderers } from './registry'
@@ -86,7 +87,9 @@ export class DiagramRenderer {
     private epoch = typeof performance !== 'undefined' ? performance.now() : Date.now()
     private visuals = new Map<string, NodeVisual>()
     /** 进行中的位置过渡动画，重绘或拖拽时必须取消，否则会拖拽滞后 */
-    private transitions = new Set<Animation>()
+    private frame?: number
+    private displayed = new Map<string, Point>()
+    private motion?: { source: Map<string, Point>; start: number; duration: number }
     private incremental: boolean
     private defs?: SVGDefsElement
     private layers?: {
@@ -128,11 +131,18 @@ export class DiagramRenderer {
     get grid(): ResolvedGrid { return resolveGrid(this.gridOverride) }
 
     /** 取消全部进行中的节点位置过渡，让交互立即跟手。 */
+    /** 拖拽从屏幕上的当前位置开始。 */
+    interruptLayout() {
+        if (!this.motion) return
+        this.cancelTransitions()
+        this.vm.updateNodes(this.displayed)
+    }
+
     cancelTransitions() {
-        for (const animation of this.transitions) {
-            try { animation.cancel() } catch { /* 动画可能已自行结束 */ }
-        }
-        this.transitions.clear()
+        if (this.frame !== undefined) cancelAnimationFrame(this.frame)
+        this.frame = undefined
+        this.motion = undefined
+
     }
 
     /** 折叠卡片复用组合的展开 / 拖动能力：双击展开、拖动时平移整组，右上角另有单击快捷按钮。 */
@@ -149,13 +159,34 @@ export class DiagramRenderer {
     render(offset: Point, scale: number, overlay?: RenderOverlay, options: RenderOptions = {}) {
         const { transitionMs = 0, entering, exiting, onAction } = options
         const theme = getTheme()
-        // 先取消上一帧残留的过渡，避免全量重建后旧动画对象滞留
-        this.cancelTransitions()
+        if (transitionMs > 0 && this.vm.data.nodes.length <= 1000 && typeof requestAnimationFrame === 'function' && this.displayed.size) {
+            this.cancelTransitions()
+            this.motion = { source: this.displayed, start: performance.now(), duration: transitionMs }
+        }
+
+        const cursor = this.svg.style.cursor
         themes.applyTo(this.svg)
+        if (cursor === 'grabbing' || cursor === 'crosshair') this.svg.style.cursor = cursor
         // 背景网格画在 SVG 根的 CSS 背景层，必须在主题简写 background 之后设置
         applyGridTo(this.svg, offset, scale, this.gridOverride)
 
-        const graph = this.vm.getVisibleGraph()
+        let data = this.vm.data
+        if (this.motion) {
+            const { source, start, duration } = this.motion
+            const t = (performance.now() - start) / duration
+            if (t >= 1) this.cancelTransitions()
+            else {
+                data = layoutFrame(data, source, 1 - (1 - t) ** 3)
+                if (this.frame !== undefined) cancelAnimationFrame(this.frame)
+                this.frame = requestAnimationFrame(timestamp => {
+                    if (!Number.isFinite(timestamp)) this.motion = undefined
+                    this.frame = undefined
+                    this.render(offset, scale, overlay, { ...options, transitionMs: 0 })
+                })
+            }
+        }
+        this.displayed = new Map(data.nodes.map(({id,x,y}) => [id, {x,y}]))
+        const graph = visibleGraph(data)
         const culling = this.incremental && options.cull !== false
         const viewport = culling ? viewportBounds(offset, scale, this.svg) : undefined
         const visibleNode = (node: { x: number; y: number; width?: number; height?: number }) =>
@@ -180,9 +211,18 @@ export class DiagramRenderer {
           }, viewport)
         })
 
-        const visibleGroups = this.vm.groups.filter(group => {
+        const crossings = new Map<string, Point[][]>()
+        if (drawnLinks.some(link => link.bridge)) {
+            const routes = drawnLinks.map(link => linkRoute(link, nodes.get(link.from)!, nodes.get(link.to)!,
+                centers.get(link.from)!, centers.get(link.to)!, obstacles))
+            drawnLinks.forEach((link, index) => {
+                if (link.bridge) crossings.set(link.id, routes.flatMap((route, i) =>
+                    i !== index && (!drawnLinks[i].bridge || i < index) && route.kind !== 'cubic' ? [route.points] : []))
+            })
+        }
+        const visibleGroups = (data.groups ?? []).filter(group => {
           if (group.collapsed) return false
-          const bounds = this.vm.getGroupBounds(group.id)
+          const bounds = group.bounds
           return !!bounds && (!viewport || overlaps(bounds, viewport))
         })
 
@@ -198,13 +238,13 @@ export class DiagramRenderer {
         if (!this.incremental) {
           this.renderFull(offset, scale, overlay, options, {
             theme: theme.name, graphNodes: graph.nodes, drawnNodes, drawnLinks, nodes,
-            centers, obstacles, visibleGroups, collapsedIds, entering, exiting, onAction, transitionMs
+            centers, obstacles, crossings, visibleGroups, collapsedIds, entering, exiting, onAction
           })
           return
         }
         this.renderIncremental(offset, scale, overlay, options, {
           theme: theme.name, graphNodes: graph.nodes, drawnNodes, drawnLinks, nodes,
-          centers, obstacles, visibleGroups, collapsedIds, entering, exiting, onAction, transitionMs
+          centers, obstacles, crossings, visibleGroups, collapsedIds, entering, exiting, onAction
         })
     }
 
@@ -216,7 +256,7 @@ export class DiagramRenderer {
         const root = svgElement('g', { transform: `translate(${offset.x} ${offset.y}) scale(${scale})` }) as SVGGElement
 
         for (const group of ctx.visibleGroups) {
-            const bounds = this.vm.getGroupBounds(group.id)
+            const bounds = group.bounds
             if (bounds) renderers.group(root, group, bounds, scale)
         }
         const drawLabels: LabelPainter[] = []
@@ -225,13 +265,12 @@ export class DiagramRenderer {
             if (!from || !to) continue
             const painter = renderers.link(root, link, from, to,
                 ctx.centers.get(link.from)!, ctx.centers.get(link.to)!, this.epoch,
-                this.vm.selectedLinks.has(link.id), ctx.obstacles)
+                this.vm.selectedLinks.has(link.id), ctx.obstacles, ctx.crossings.get(link.id))
             if (painter) drawLabels.push(painter)
         }
         const seen = new Set<string>()
         for (const node of ctx.drawnNodes) {
             const isSelected = this.vm.selectedNodes.has(node.id)
-            const prev = this.visuals.get(node.id)
             const group = renderers.node(root, node, isSelected, this.epoch, { onAction: ctx.onAction })
             this.markCollapsedNode(group, node.id, ctx.collapsedIds, node.width ?? DEFAULT_W, scale)
             seen.add(node.id)
@@ -239,9 +278,7 @@ export class DiagramRenderer {
             if (enterName) this.applyOneShot(group, enterName, node.animationSpeed)
             const exitName = ctx.exiting?.get(node.id)
             if (exitName) this.applyOneShot(group, exitName, node.animationSpeed)
-            if (ctx.transitionMs > 0 && prev && !enterName && (prev.x !== node.x || prev.y !== node.y)) {
-                this.transition(group, prev, node, ctx.transitionMs)
-            }
+
             this.visuals.set(node.id, { group, x: node.x, y: node.y, signature: '' })
         }
         for (const id of this.visuals.keys()) if (!seen.has(id)) this.visuals.delete(id)
@@ -275,7 +312,7 @@ export class DiagramRenderer {
         const seenGroups = new Set<string>()
         let groupsDirty = false
         for (const group of ctx.visibleGroups) {
-            const bounds = this.vm.getGroupBounds(group.id)!
+            const bounds = group.bounds!
             // scale 进入签名：右上角快捷按钮用反向缩放保持屏幕尺寸，缩放时必须重绘
             const signature = `${ctx.theme}|${scale}|${JSON.stringify(group)}|${JSON.stringify(bounds)}`
             const cached = this.groupVisuals.get(group.id)
@@ -287,7 +324,8 @@ export class DiagramRenderer {
                 const el = (holder.firstChild as SVGGElement) ?? holder
                 ;(el as any).__gdKey = group.id
                 this.groupVisuals.set(group.id, { el, signature })
-                if (cached) cached.el.remove()
+                cached?.el.remove()
+
                 groupEls.push(el)
                 groupsDirty = true
             }
@@ -307,10 +345,10 @@ export class DiagramRenderer {
             const from = ctx.nodes.get(link.from), to = ctx.nodes.get(link.to)
             if (!from || !to) continue
             const signature = JSON.stringify({
-                link, from: from.x, fromY: from.y, fromW: from.width, fromH: from.height, fromShape: from.shape,
+                link, from: from.x, fromY: from.y, fromW: from.width, fromH: from.height, fromShape: from.shape, ports: [from.ports, to.ports, from.angle, to.angle],
                 to: to.x, toY: to.y, toW: to.width, toH: to.height, toShape: to.shape,
                 selected: this.vm.selectedLinks.has(link.id), theme: ctx.theme,
-                obstacles: ctx.obstacles.length
+                crossings: ctx.crossings.get(link.id), obstacles: link.route === 'avoid' ? ctx.obstacles : ctx.obstacles.length
             })
             const cached = this.linkVisuals.get(link.id)
             let visual: LinkVisual
@@ -322,9 +360,10 @@ export class DiagramRenderer {
                 ;(group as any).__gdKey = link.id
                 const painter = renderers.link(group, link, from, to,
                     ctx.centers.get(link.from)!, ctx.centers.get(link.to)!, this.epoch,
-                    this.vm.selectedLinks.has(link.id), ctx.obstacles)
-                visual = { group, signature, ...(painter ? { painter } : {}) }
+                    this.vm.selectedLinks.has(link.id), ctx.obstacles, ctx.crossings.get(link.id))
+                visual = { group, signature, painter: painter || undefined }
                 this.linkVisuals.set(link.id, visual)
+
                 if (cached) cached.group.remove()
                 this.stats.createdLinks++
                 linksDirty = true
@@ -363,9 +402,7 @@ export class DiagramRenderer {
                 if (cached) cached.group.remove()
                 if (enterName) this.applyOneShot(group, enterName, node.animationSpeed)
                 if (exitName) this.applyOneShot(group, exitName, node.animationSpeed)
-                if (ctx.transitionMs > 0 && prev && !enterName && (prev.x !== node.x || prev.y !== node.y)) {
-                    this.transition(group, prev, node, ctx.transitionMs)
-                }
+
                 this.stats.createdNodes++
                 nodesDirty = true
             }
@@ -425,21 +462,6 @@ export class DiagramRenderer {
         group.appendChild(inner)
         applyAnimation(inner, animationClassName(def.name), def.duration, speed, 0)
         ;(inner as SVGElement).style.animationDelay = '0s'
-    }
-
-    /** 用 Web Animations 做节点位移过渡（关键帧用绝对坐标，避免覆盖定位 transform）。 */
-    private transition(group: SVGGElement, prev: NodeVisual, node: { x: number; y: number; width?: number; height?: number }, duration: number) {
-        const animation = group.animate(
-            [
-                { transform: `translate(${prev.x}px, ${prev.y}px)` },
-                { transform: `translate(${node.x}px, ${node.y}px)` }
-            ],
-            { duration, easing: 'cubic-bezier(.22,.61,.36,1)' }
-        )
-        this.transitions.add(animation)
-        const release = () => this.transitions.delete(animation)
-        animation.onfinish = release
-        animation.oncancel = release
     }
 
     private buildDefsInto(defs: SVGDefsElement, nodes: RenderContext['graphNodes']) {
@@ -543,13 +565,14 @@ type RenderContext = {
   nodes: Map<string, import('../model/types').NodeData>
   centers: Map<string, Point>
   obstacles: Rect[]
+  crossings: Map<string, Point[][]>
   visibleGroups: Array<import('../model/types').GroupData>
   /** 已折叠组合 id：其合成节点可双击展开、拖动时平移整组 */
   collapsedIds: Set<string>
   entering?: Map<string, string>
   exiting?: Map<string, string>
   onAction?: (event: ContentActionEvent) => void
-  transitionMs: number
 }
 
 export { NS }
+

@@ -108,6 +108,7 @@ export function bindInteractions(host: InteractionHost): () => void {
       const box = host.getNodeBox(from)
       if (!box) return
       drag = { kind: 'link', from, fromPoint: anchorPosition(box, dir) }
+      svg.style.cursor = 'crosshair'
       event.preventDefault()
       return
     }
@@ -118,6 +119,7 @@ export function bindInteractions(host: InteractionHost): () => void {
       const id = groupHandle.getAttribute('data-group-handle')!
       host.beginTransaction()
       drag = { kind: 'group', id, last: host.point(event) }
+      svg.style.cursor = 'grabbing'
       event.preventDefault()
       return
     }
@@ -126,11 +128,12 @@ export function bindInteractions(host: InteractionHost): () => void {
     const nodeEl = target?.closest('[data-node-id]')
     if (nodeEl && event.button === 0) {
       const id = nodeEl.getAttribute('data-node-id')!
-      host.selectNode(id, event.shiftKey)
+      if (event.shiftKey || !host.selectedNodeIds().includes(id)) host.selectNode(id, event.shiftKey)
       if (!host.selectedNodeIds().includes(id)) return
       const point = host.point(event)
       host.beginTransaction()
       drag = { kind: 'node', start: point, last: point, applied: { x: 0, y: 0 } }
+      svg.style.cursor = 'grabbing'
       return
     }
 
@@ -155,6 +158,7 @@ export function bindInteractions(host: InteractionHost): () => void {
       event.preventDefault()
     } else if (event.button === 0 && event.shiftKey) {
       drag = { kind: 'marquee', start: host.point(event), additive: true }
+      svg.style.cursor = 'crosshair'
     }
   }
 
@@ -256,6 +260,8 @@ export function bindInteractions(host: InteractionHost): () => void {
     pointerMode = true
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (pointers.size === 2) {
+      if (drag?.kind === 'node' || drag?.kind === 'group') host.endTransaction()
+      svg.style.cursor = 'grab'
       pinch = { distance: Math.max(1, distance()), scale: host.getScale() }
       drag = null
       return
@@ -284,6 +290,7 @@ export function bindInteractions(host: InteractionHost): () => void {
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || (document.activeElement?.closest?.('[data-diagram-root]') && !svg.contains(document.activeElement))) return
     const target = event.target as HTMLElement | null
     if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
     const key = event.key.toLowerCase()
@@ -410,3 +417,6 @@ function normalizeBox(a: Point, b: Point) {
     y1: Math.min(a.y, b.y), y2: Math.max(a.y, b.y)
   }
 }
+
+
+
