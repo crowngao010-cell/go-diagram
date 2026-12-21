@@ -34,6 +34,7 @@ function toDiagramData(value: unknown): DiagramData | undefined {
   return {
     nodes: value.nodes as NodeData[],
     links: (Array.isArray(value.links) ? value.links : []) as LinkData[],
+    ...(value.layers !== undefined ? { layers: value.layers as DiagramData['layers'] } : {}),
     ...(Array.isArray(value.groups) ? { groups: value.groups as GroupData[] } : {})
   }
 }
@@ -64,7 +65,7 @@ export function parseDiagramPayload(input: unknown): DiagramPayload {
 
   const meta: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(input)) {
-    if (!['nodes', 'links', 'groups', 'data', 'diagram', 'view', 'layout', 'layoutOptions'].includes(key)) {
+    if (!['nodes', 'links', 'groups', 'layers', 'data', 'diagram', 'view', 'layout', 'layoutOptions'].includes(key)) {
       meta[key] = value
     }
   }

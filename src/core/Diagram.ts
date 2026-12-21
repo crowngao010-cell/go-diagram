@@ -1,3 +1,8 @@
+import { DiagramContext, DiagramPlugin, RenderScheduler } from '../runtime/context'
+import type { DiagramOptions } from '../runtime/api'
+import { GraphStore, GraphPatch } from '../runtime/store'
+import { Permissions } from '../model/base'
+import { batch, watch } from '../reactivity/index'
 import { bindEditing, Shortcuts } from './editing'
 import { DiagramViewModel, Clipboard } from './DiagramViewModel'
 import { ContextMenu, ContextMenuItem, ContextMenuProvider } from './contextMenu'
@@ -7,10 +12,10 @@ import { ContentActionEvent } from '../view/contentRenderer'
 import { animations } from '../animation/Animation'
 import { Bounds, DiagramData, GroupData, LinkData, NodeData, Point } from '../model/types'
 import { Layout, LayoutOptions, layouts } from '../layout/Layout'
-import { themes, setTheme as activateTheme } from '../theme/Theme'
+import { themes } from '../theme/Theme'
 import { routers } from '../route/Route'
-import { renderers, tools, Tool } from '../view/registry'
-import { GridConfig, ResolvedGrid } from '../view/grid'
+import { renderers, Tool } from '../view/registry'
+import { GridConfig, ResolvedGrid, resolveGrid } from '../view/grid'
 import { alignNodes, AlignmentConfig, DEFAULT_ALIGNMENT, AlignMode, distributeNodes, NodeBox } from './alignment'
 import {
   ExportOptions, exportPNG, exportPDF, exportSVG, download as downloadBlob
@@ -38,9 +43,94 @@ type Unsubscribe = () => void
 /** 视图缩放范围：下限放宽到 0.05，便于 fit 大图与同心圆多环布局。 */
 const MIN_SCALE = 0.05
 const MAX_SCALE = 3
-const clampScale = (value: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, value))
 
-export class Diagram {
+export class Diagram<N = unknown, L = unknown> {
+    readonly context = new DiagramContext()
+    readonly on = this.context.on.bind(this.context)
+    readonly once = this.context.once.bind(this.context)
+    readonly commands = {
+        register: this.context.register.bind(this.context),
+        execute: (name: string) => this.transaction(name, () => this.context.execute(name))
+    }
+    readonly store: GraphStore<N,L>
+    private mounted = false
+    private source = 'local'
+    private lifetime: Unsubscribe[] = []
+    private scheduler = new RenderScheduler(() => this.render())
+    private gridOptions?: GridConfig | boolean
+
+    get layers() { return this.store.layers }
+    get isMounted() { return this.mounted }
+    get nodes() {
+        return {
+            get: (id: string) => this.store.getNode(id),
+            has: (id: string) => !!this.store.getNode(id),
+            all: () => this.store.nodes.slice(),
+            count: () => this.store.nodes.length,
+            find: (predicate: (node: NodeData<N>) => boolean) => this.store.nodes.find(predicate),
+            add: (value: NodeData<N>) => this.addNode(value),
+            update: (id: string, changes: Partial<NodeData<N>>) => this.updateNode(id, changes),
+            remove: (id: string) => this.removeNode(id),
+            neighbors: (id: string) => {
+                const ids = new Set(this.links.connected(id).map(l => l.from === id ? l.to : l.from))
+                return this.store.nodes.filter(n => ids.has(n.id))
+            }
+        }
+    }
+    get links() {
+        return {
+            get: (id: string) => this.store.getLink(id),
+            all: () => this.store.links.slice(),
+            add: (value: LinkData<L>) => this.addLink(value),
+            update: (id: string, changes: Partial<LinkData<L>>) => this.updateLink(id, changes),
+            remove: (id: string) => this.removeLink(id),
+            incoming: (id: string) => this.store.links.filter(l => l.to === id),
+            outgoing: (id: string) => this.store.links.filter(l => l.from === id),
+            connected: (id: string) => this.store.links.filter(l => l.from === id || l.to === id)
+        }
+    }
+    node(id: string) { return this.store.node(id) }
+    watch<T>(read: () => T, cb: (value: T, old: T) => void) {
+        const stop = watch(read, cb)
+        this.lifetime.push(stop)
+        return stop
+    }
+    setPermissions(value: Permissions) { Object.assign(this.vm.permissions, value) }
+    setReadOnly(readOnly: boolean) { this.setPermissions({ readOnly }) }
+    lockNode(id: string) { this.updateNode(id, { locked: true }) }
+    unlockNode(id: string) { this.updateNode(id, { locked: false }) }
+    hideNode(id: string) { this.updateNode(id, { hidden: true }) }
+    showNode(id: string) { this.updateNode(id, { hidden: false }) }
+    use(plugin: DiagramPlugin) { this.context.install(this, plugin); return this }
+    unuse(name: string) { this.context.uninstall(name) }
+    invalidate() { this.scheduler.schedule() }
+    invalidateNode(id: string) { if (this.vm.getNode(id)) this.invalidate() }
+    invalidateLink(id: string) { if (this.vm.getLink(id)) this.invalidate() }
+    flush() { this.scheduler.flush() }
+    nextRender() { return this.scheduler.next() }
+    beginTransaction(name: string) { return this.vm.beginAtomic(name) }
+    transaction<T>(name: string, fn: () => T, record = true): T {
+        const tx = this.vm.beginAtomic(name, record)
+        try {
+            const value = fn()
+            if (value instanceof Promise) throw new Error('Use synchronous transactions')
+            tx.commit()
+            return value
+        } catch (error) {
+            tx.rollback()
+            throw error
+        }
+    }
+    batch<T>(fn: () => T, options: { history?: boolean } = {}) {
+        return batch(() => this.transaction('batch', fn, options.history !== false))
+    }
+    applyPatch(patch: GraphPatch<N,L>, options: { source?: string; history?: boolean } = {}) {
+        const old = this.source
+        this.source = options.source ?? 'external'
+        try { this.transaction('patch', () => this.store.applyPatch(patch), options.history !== false) }
+        finally { this.source = old }
+    }
+
     readonly shortcuts = new Shortcuts()
 
     setConnectionValidator(validate?: DiagramViewModel['validator']) {
@@ -55,17 +145,25 @@ export class Diagram {
         this.vm.updateNodes(new Map(this.selection.nodes.map(id => [id, changes])))
     }
 
-    private svg: SVGSVGElement
-    private host: HTMLElement
+    private svg!: SVGSVGElement
+    private host!: HTMLElement
     private vm: DiagramViewModel
-    private renderer: DiagramRenderer
+    private renderer!: DiagramRenderer
+    private clampScale(value: number) {
+        const { minZoom = MIN_SCALE, maxZoom = MAX_SCALE } = this.options?.viewport ?? {}
+        if (!Number.isFinite(value) || !(minZoom >= MIN_SCALE && minZoom <= maxZoom && maxZoom <= MAX_SCALE)) {
+            throw new RangeError('Invalid zoom range')
+        }
+        return Math.min(maxZoom, Math.max(minZoom, value))
+    }
+
     private scale = 1
     private offset: Point = { x: 0, y: 0 }
     private disposers: Unsubscribe[] = []
     private destroyed = false
     private clipboard: Clipboard | null = null
     private menuProviders: ContextMenuProvider[] = []
-    private menu: ContextMenu
+    private menu!: ContextMenu
     private linkSeq = 0
     /** 最近一次应用的布局名，写入快照便于恢复现场 */
     private currentLayout?: string
@@ -92,7 +190,33 @@ export class Diagram {
     /** 网格吸附 / 参考线配置 */
     private alignmentConfig: AlignmentConfig = { ...DEFAULT_ALIGNMENT }
 
-    constructor(container: string | HTMLElement, data?: DiagramData) {
+    constructor(container?: string | HTMLElement, data?: DiagramData<N,L>, private options?: DiagramOptions<N,L>) {
+        this.vm = new DiagramViewModel(data)
+        this.store = new GraphStore<N,L>(this.vm)
+        this.setPermissions(options?.permissions ?? {})
+        this.vm.setHistoryLimit(options?.history?.enabled === false ? 0 : options?.history?.limit ?? Infinity)
+        this.gridOptions = options?.grid
+        if (options?.theme) this.setTheme(options.theme)
+        this.scale = this.clampScale(options?.viewport?.zoom ?? 1)
+        const emit = this.context.emit.bind(this.context)
+        this.vm.on('changed', data => emit('data:changed', { data, version: this.store.revision.value, source: this.source }))
+        this.vm.on('selectionChanged', value => emit('selection:changed', value))
+        this.vm.on('nodeCreated', value => emit('node:created', value))
+        this.vm.on('nodeMoved', value => emit('node:moved', value))
+        this.vm.on('nodeUpdated', value => emit('node:updated', value))
+        this.vm.on('nodeDeleted', value => emit('node:deleted', value))
+        this.vm.on('linkCreated', value => emit('link:created', value))
+        this.vm.on('linkUpdated', value => emit('link:updated', value))
+        this.vm.on('linkDeleted', value => emit('link:deleted', value))
+        this.vm.on('node:beforeDelete', value => emit('node:beforeDelete', value))
+        this.vm.on('transaction:commit', value => emit('transaction:commit', value))
+        this.vm.on('transaction:rollback', value => emit('transaction:rollback', value))
+        if (container) this.mount(container)
+    }
+
+    mount(container: string | HTMLElement) {
+        if (this.destroyed) throw new Error('Diagram destroyed')
+        if (this.mounted) this.unmount()
         const host = typeof container === 'string' ? document.querySelector<HTMLElement>(container) : container
         if (!host) throw new Error('Diagram container was not found')
         this.host = host
@@ -104,23 +228,36 @@ export class Diagram {
         this.svg.style.background = '#f8fafc'
         this.svg.style.cursor = 'grab'
         host.appendChild(this.svg)
-        this.vm = new DiagramViewModel(data)
-        this.renderer = new DiagramRenderer(this.svg, this.vm)
+        this.renderer = new DiagramRenderer(this.svg, this.vm, this.context)
+        this.mounted = true
+        if (this.gridOptions !== undefined) this.renderer.setGrid(this.gridOptions)
+        this.svg.addEventListener('click', event => {
+            const id = (event.target as Element)?.closest?.('[data-node-id]')?.getAttribute('data-node-id')
+            const node = id && this.vm.getNode(id)
+            if (node) this.context.emit('node:click', node)
+        })
         this.menu = new ContextMenu(host, () => this.defaultMenuItems(), this.menuProviders)
 
         this.disposers.push(this.vm.on('changed', () => {
             this.renderer.cancelTransitions()
-            this.render()
+            if (this.options && !this.gestureActive && !this.transitionBudget) this.invalidate()
+            else this.render()
         }))
         this.disposers.push(this.vm.on('selectionChanged', () => this.render()))
         this.disposers.push(bindEditing(this, this.svg, () => this.renderer.interruptLayout()))
         this.disposers.push(bindInteractions(this.createHost()))
         this.render()
+        if (this.options?.viewport?.autoFit) this.fit()
+        this.context.emit('mounted', this)
+        this.context.emit('ready', this)
+        return this
     }
 
     private createHost(): InteractionHost {
         return {
             svg: this.svg,
+            tools: this.context.tools,
+            allowed: action => this.vm.allowed(action),
             getScale: () => this.scale,
             setScale: value => { this.scale = value },
             getOffset: () => this.offset,
@@ -216,15 +353,30 @@ export class Diagram {
     destroy() {
         if (this.destroyed) return
         this.destroyed = true
+        this.unmount()
+        this.lifetime.forEach(stop => stop())
+        this.context.emit('destroyed', this)
+        this.context.destroy()
+        this.vm.clearListeners()
+        this.viewListeners.clear()
+        this.actionListeners.clear()
+    }
+
+    unmount() {
+        if (!this.mounted) return
+        this.mounted = false
+        this.scheduler.cancel()
         this.renderer.cancelTransitions()
         this.disposers.forEach(dispose => dispose())
         this.disposers = []
         this.menu.destroy()
         this.svg.remove()
+        this.context.emit('unmounted', this)
     }
 
     private render(overlay?: RenderOverlay, preserveTransition = false) {
-        if (this.destroyed) return
+        if (!this.mounted || this.destroyed) return
+        this.context.emit('render:before', undefined)
         if (overlay) this.menu.hide()
         // 位置过渡是一次性额度：只有 layout() 授予；拖拽手势与出入场动画一律关闭，
         // 否则每帧 mousemove 都会叠加一个 450ms 动画，节点看起来滞后/跑偏。
@@ -242,6 +394,7 @@ export class Diagram {
             cull: this.culling
         })
         this.notifyViewChange()
+        this.context.emit('render:after', undefined)
     }
 
     /** 视图变化通知（同一次视图状态不重复触发）。 */
@@ -251,6 +404,7 @@ export class Diagram {
         if (key === this.lastViewKey) return
         this.lastViewKey = key
         const view = { ...this.view, width: box.width, height: box.height }
+        this.context.emit('viewport:changed', view)
         this.viewListeners.forEach(listener => listener(view))
     }
 
@@ -270,7 +424,7 @@ export class Diagram {
         return () => this.actionListeners.delete(listener)
     }
 
-    get data() { return this.vm.data }
+    get data() { return this.store.data }
     get viewModel() { return this.vm }
     get scaleValue() { return this.scale }
     get selection() { return this.vm.selection }
@@ -280,8 +434,8 @@ export class Diagram {
     get historyStats() { return this.vm.historyStats }
     /** 增量渲染 / 视口裁剪统计。 */
     get renderStats() { return this.renderer.renderStats }
-    get currentTheme() { return themes.active.name }
-    get currentRoute() { return routers.default }
+    get currentTheme() { return this.context.theme }
+    get currentRoute() { return this.context.route }
 
     /** 加载图数据：统一走 schema 校验，坏数据被拒绝且不改动当前画布。 */
     load(data: DiagramData) {
@@ -340,15 +494,17 @@ export class Diagram {
         if (typeof layout === 'string') this.currentLayout = layout
         // 只有这里授予一次性过渡额度，避免普通坐标变更（拖拽、API）触发动画
         if (animate && this.transitionMs > 0) this.transitionBudget = 1
+        this.context.emit('layout:start', this.currentLayout ?? 'custom')
         this.vm.applyLayout(resolved, options)
+        this.context.emit('layout:completed', this.currentLayout ?? 'custom')
     }
 
     /** 按注册名应用布局的语义化别名，等价于 layout(name, options, animate)。 */
     applyLayout(name: string, options?: LayoutOptions, animate = true) {
         this.layout(name, options, animate)
     }
-    undo() { this.vm.undo() }
-    redo() { this.vm.redo() }
+    undo() { this.vm.undo(); this.context.emit('history:undo', undefined) }
+    redo() { this.vm.redo(); this.context.emit('history:redo', undefined) }
     selectAll() { this.vm.selectAll() }
     clearSelection() { this.vm.clearSelection() }
     copy() { this.clipboard = this.vm.copySelection() }
@@ -356,11 +512,11 @@ export class Diagram {
     paste() { this.vm.paste(this.clipboard) }
 
     fit() {
-        if (!this.data.nodes.length) return
+        if (!this.mounted || !this.data.nodes.length) return
         const box = this.svg.getBoundingClientRect()
         const bounds = this.worldBounds()
         const padding = 24
-        const scale = Math.min(1, Math.max(0.05, Math.min(
+        const scale = this.clampScale(Math.min(1, Math.min(
             (box.width - padding * 2) / bounds.width,
             (box.height - padding * 2) / bounds.height
         )))
@@ -376,10 +532,18 @@ export class Diagram {
     // ---- v0.6 / v0.7 视图能力 ----
 
     /** 切换主题（无需改动数据，导出 SVG 会保留当前主题）。 */
-    setTheme(name: string) { activateTheme(name); this.render() }
+    setTheme(name: string) {
+        if (!themes.get(name)) throw new Error('Unknown theme: ' + name)
+        this.context.theme = name
+        this.render()
+    }
 
-    /** 切换全局连线路由；单条连线可用 link.route 覆盖。 */
-    setRoute(name: string) { routers.setDefault(name); this.render() }
+    /** 切换当前实例连线路由；单条连线可用 link.route 覆盖。 */
+    setRoute(name: string) {
+        if (!routers.get(name)) throw new Error('Unknown route: ' + name)
+        this.context.route = name
+        this.render()
+    }
 
     /** 开关视口裁剪（增量渲染下生效）。 */
     setCulling(enabled: boolean) { this.culling = enabled; this.render() }
@@ -389,8 +553,15 @@ export class Diagram {
      * 一旦显式设置便作为实例覆盖，直到再次调用 setGrid({}) 才会回到跟随主题。
      * 传布尔值等价于只改 enabled。
      */
-    setGrid(config: GridConfig | boolean) { this.renderer.setGrid(config); this.render() }
-    get grid(): ResolvedGrid { return this.renderer.grid }
+    setGrid(config: GridConfig | boolean) {
+        this.gridOptions = config
+        if (this.mounted) this.renderer.setGrid(config)
+        this.render()
+    }
+    get grid(): ResolvedGrid {
+        const config = typeof this.gridOptions === 'boolean' ? { enabled: this.gridOptions } : this.gridOptions
+        return resolveGrid(config, themes.get(this.context.theme))
+    }
 
     /** 配置网格吸附与参考线。 */
     setAlignment(config: Partial<AlignmentConfig>) { this.alignmentConfig = { ...this.alignmentConfig, ...config } }
@@ -398,16 +569,18 @@ export class Diagram {
 
     /** 以光标 / 双指中心为锚点缩放，滚轮与触屏共用。 */
     zoomAt(scale: number, clientX: number, clientY: number) {
+        if (!this.mounted || !this.vm.allowed('zoomable')) return
         const box = this.svg.getBoundingClientRect()
         const cursor = { x: clientX - box.left, y: clientY - box.top }
         const before = this.point({ clientX, clientY })
-        this.scale = clampScale(scale)
+        this.scale = this.clampScale(scale)
         this.offset = { x: cursor.x - before.x * this.scale, y: cursor.y - before.y * this.scale }
         this.render()
     }
 
     /** 以画布中心为锚点按比例缩放（视图工具栏的放大 / 缩小）。 */
     zoomBy(factor: number) {
+        if (!this.mounted) return
         const box = this.svg.getBoundingClientRect()
         this.zoomAt(this.scale * factor, box.left + box.width / 2, box.top + box.height / 2)
     }
@@ -469,11 +642,15 @@ export class Diagram {
     }
 
     /** 使用指定渲染器集合（插件注册）。 */
-    useRenderer(name: string) { renderers.use(name); this.render() }
+    useRenderer(name: string) {
+        if (!renderers.get(name)) throw new Error('Unknown renderer: ' + name)
+        this.context.renderer = name
+        this.render()
+    }
     /** 注册自定义交互工具。 */
-    registerTool(tool: Tool) { tools.register(tool); return () => tools.unregister(tool.name) }
+    registerTool(tool: Tool) { this.context.tools.register(tool); return () => this.context.tools.unregister(tool.name) }
     /** 激活交互工具（如套索、批注）。 */
-    setTool(name?: string) { tools.setActive(name) }
+    setTool(name?: string) { this.context.tools.setActive(name) }
 
     /** 复杂内容节点按内容总高自适应尺寸。 */
     autoSizeNodes(onlyFlagged = true) { return this.vm.autoSizeNodes(onlyFlagged) }
@@ -551,7 +728,7 @@ export class Diagram {
     }
 
     setView(view: Partial<ViewState>) {
-        if (view.scale !== undefined) this.scale = clampScale(view.scale)
+        if (view.scale !== undefined) this.scale = this.clampScale(view.scale)
         if (view.offset) this.offset = { ...view.offset }
         if (view.layout) this.currentLayout = view.layout
         this.render()

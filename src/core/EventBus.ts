@@ -10,6 +10,16 @@ export class EventBus<Events extends Record<string, unknown> = Record<string, un
     set.add(listener);
     return () => set!.delete(listener)
   }
+  clearListeners() { this.listeners.clear() }
+
+  once<K extends keyof Events>(event: K, listener: Listener<Events[K]>) {
+    const off = this.on(event, payload => {
+      off()
+      listener(payload)
+    })
+    return off
+  }
+
   emit<K extends keyof Events>(event: K, payload: Events[K]) {
     // 复制一份再遍历，避免监听器在回调中增删订阅影响本次派发
     const listeners = this.listeners.get(event)

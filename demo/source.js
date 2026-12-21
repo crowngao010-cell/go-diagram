@@ -68,10 +68,18 @@ export const PAGE_SOURCES = {
   ],
   layouts: [
     { path: 'demo/pages/layouts.js', label: '页面逻辑', note: '布局切换、自定义布局、同心圆分环选项与测试案例' },
+    { path: 'src/layout/spiral.ts', label: '螺旋布局', note: '按节点尺寸和组合外框避让' },
     { path: 'src/layout/concentric.ts', label: '同心圆布局', note: 'depth / degree / group / even 四种分环策略' },
     { path: 'src/layout/registry.ts', label: '布局注册表', note: '6 种内置布局与自定义布局注册' },
     { path: 'src/layout/simple.ts', label: '基础布局', note: 'Grid / Circular / Tree' },
     { path: 'src/layout/Layout.ts', label: '布局导出', note: '布局模块统一出口' }
+  ],
+  runtime: [
+    { path: 'demo/pages/runtime.js', label: '运行时演示', note: 'v1.3 · demo/pages/runtime.js' },
+    { path: 'src/reactivity/index.ts', label: '响应式', note: 'v1.3 · src/reactivity/index.ts' },
+    { path: 'src/runtime/api.ts', label: '组合函数', note: 'v1.3 · src/runtime/api.ts' },
+    { path: 'src/runtime/context.ts', label: '实例上下文', note: 'v1.3 · src/runtime/context.ts' },
+    { path: 'src/runtime/store.ts', label: '图数据', note: 'v1.3 · src/runtime/store.ts' },
   ],
   editor: [
     { path: 'demo/pages/editor.js', label: '编辑示例', note: '端口与快捷键' },

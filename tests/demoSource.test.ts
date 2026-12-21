@@ -4,10 +4,10 @@ import { suite, test, ok, eq } from './harness'
 // @ts-ignore - demo 目录不在 tsconfig include 中，由 esbuild 直接打包
 import { sourceFiles, PAGE_SOURCES, LANGUAGES, langOf, langMeta, sourceStats, sourceGroups, highlightLines } from '../demo/source.js'
 
-const PAGES = ['hub', 'editor', 'layouts', 'nodes', 'links', 'groups', 'dnd', 'data', 'bench', 'docs', 'playground']
+const PAGES = ['hub', 'runtime', 'editor', 'layouts', 'nodes', 'links', 'groups', 'dnd', 'data', 'bench', 'docs', 'playground']
 
 suite('演示站源码查看器', () => {
-  test('11 个页面（含首页与文档站）都有专属源码清单', () => {
+  test('12 个页面（含首页与文档站）都有专属源码清单', () => {
     for (const page of PAGES) {
       const files = sourceFiles(page)
       ok(files.length >= 7, `${page} 文件过少`)

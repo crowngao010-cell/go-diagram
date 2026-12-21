@@ -1,23 +1,12 @@
 // 布局页：内置 6 种布局（含同心圆）、3 种自定义布局、同心圆分环选项与测试案例
-import { layouts, nodeSize, animations } from '/src/index.ts'
+import { layouts, arrangeSpiral, nodeSize, animations } from '/src/index.ts'
 import { createDemoPage } from '../kit.js'
 import { snapshot, concentricData, initIcons } from '../data.js'
 
 // ---- 自定义布局示例（三种注册方式） ----
 layouts.register({
   name: 'spiral', label: '螺旋', description: '自定义：沿阿基米德螺旋线排布',
-  arrange: (data, options = {}) => {
-    const gap = options.spacing ?? 48
-    const cx = 520, cy = 320
-    const result = new Map()
-    data.nodes.forEach((node, index) => {
-      const size = nodeSize(node)
-      const angle = index * 0.62
-      const radius = 30 + gap * (index + 1) * 0.62
-      result.set(node.id, { x: cx + Math.cos(angle) * radius - size.width / 2, y: cy + Math.sin(angle) * radius - size.height / 2 })
-    })
-    return result
-  }
+  arrange: arrangeSpiral
 })
 layouts.registerAs('snake', (data, options = {}) => {
   const gap = options.spacing ?? 36, cols = 4

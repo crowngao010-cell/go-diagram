@@ -60,7 +60,27 @@ export function collapsedNode(group: GroupData, bounds: { x: number; y: number; 
  * 连线端点自动重映射到该组合节点并去重（内部边丢弃），成员数据本身不变。
  * 无折叠组合时直接返回原数组引用，保证旧行为完全一致。
  */
-export function visibleGraph(data: DiagramData): VisibleGraph {
+export function displayData(data: DiagramData): DiagramData {
+  if (!data.layers?.length && !data.nodes.some(n => n.hidden) && !data.links.some(l => l.hidden) &&
+      !data.groups?.some(g => g.hidden)) return data
+  const layers = new Map(data.layers?.map(layer => [layer.id, layer]))
+  const layer = (item: { layer?: string }) => layers.get(item.layer ?? '')
+  const visible = (item: { layer?: string; hidden?: boolean }) => !item.hidden && layer(item)?.visible !== false
+  const order = (a: NodeData | LinkData | GroupData, b: NodeData | LinkData | GroupData) =>
+    (layer(a)?.zIndex ?? 0) - (layer(b)?.zIndex ?? 0)
+  const hidden = new Set(data.groups?.filter(g => !visible(g)).flatMap(g => g.nodes))
+  const nodes = data.nodes.filter(n => visible(n) && !hidden.has(n.id)).sort(order)
+    .map(n => ({ ...n, opacity: (n.opacity ?? 1) * (layer(n)?.opacity ?? 1) }))
+  const ids = new Set(nodes.map(n => n.id))
+  return {
+    nodes,
+    links: data.links.filter(l => visible(l) && ids.has(l.from) && ids.has(l.to)).sort(order),
+    groups: data.groups?.filter(visible).sort(order)
+  }
+}
+
+export function visibleGraph(input: DiagramData): VisibleGraph {
+  const data = displayData(input)
   const groups = data.groups ?? []
   const collapsedGroups = groups.filter(group => group.collapsed && group.nodes.length)
   if (!collapsedGroups.length) return { nodes: data.nodes, links: data.links, collapsed: [] }

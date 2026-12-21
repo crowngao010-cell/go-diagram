@@ -1,4 +1,5 @@
-import { visibleGraph, layoutFrame } from '../model/visible'
+import type { DiagramContext } from '../runtime/context'
+import { visibleGraph, layoutFrame, displayData } from '../model/visible'
 import { DiagramViewModel } from '../core/DiagramViewModel'
 import { Point } from '../model/types'
 import { animations, animationClassName } from '../animation/Animation'
@@ -113,7 +114,7 @@ export class DiagramRenderer {
       reusedLinks: 0, createdLinks: 0, defsRebuilt: false, theme: 'light'
     }
 
-    constructor(private svg: SVGSVGElement, private vm: DiagramViewModel) {
+    constructor(private svg: SVGSVGElement, private vm: DiagramViewModel, private context?: DiagramContext) {
       this.incremental = supportsIncremental(svg)
     }
 
@@ -157,6 +158,12 @@ export class DiagramRenderer {
     }
 
     render(offset: Point, scale: number, overlay?: RenderOverlay, options: RenderOptions = {}) {
+        const draw = () => this.paint(offset, scale, overlay, options)
+        if (this.context) this.context.paint(draw)
+        else draw()
+    }
+
+    private paint(offset: Point, scale: number, overlay: RenderOverlay | undefined, options: RenderOptions) {
         const { transitionMs = 0, entering, exiting, onAction } = options
         const theme = getTheme()
         if (transitionMs > 0 && this.vm.data.nodes.length <= 1000 && typeof requestAnimationFrame === 'function' && this.displayed.size) {
@@ -186,6 +193,7 @@ export class DiagramRenderer {
             }
         }
         this.displayed = new Map(data.nodes.map(({id,x,y}) => [id, {x,y}]))
+        data = displayData(data)
         const graph = visibleGraph(data)
         const culling = this.incremental && options.cull !== false
         const viewport = culling ? viewportBounds(offset, scale, this.svg) : undefined

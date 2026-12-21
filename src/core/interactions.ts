@@ -8,6 +8,8 @@ export type ContextTarget = { nodeId?: string; linkId?: string }
 
 /** 交互层需要的宿主能力，由 Diagram 提供；v0.7 新增项均为可选，旧宿主直接兼容。 */
 export type InteractionHost = {
+  tools?: typeof tools
+  allowed?: (action: 'zoomable' | 'pannable') => boolean
   svg: SVGSVGElement
   getScale(): number
   setScale(value: number): void
@@ -88,7 +90,7 @@ export function bindInteractions(host: InteractionHost): () => void {
     const target = targetOf(event)
 
     // 自定义工具优先接管
-    const tool = tools.active
+    const tool = (host.tools ?? tools).active
     if (tool?.onDown?.({ event, host, point: host.point(event), drag })) return
 
     // 0) 组合右上角快捷按钮：单击展开 / 收起，不进入拖拽状态
@@ -147,6 +149,7 @@ export function bindInteractions(host: InteractionHost): () => void {
     // 5) 空白：左键直接平移画布（符合直觉的默认行为）
     //    中键 / 空格 + 左键同样平移；Shift + 左键才是框选
     if (event.button === 1 || spacePressed || (event.button === 0 && !event.shiftKey)) {
+      if (host.allowed?.('pannable') === false) return
       drag = {
         kind: 'pan',
         start: { x: event.clientX, y: event.clientY },
@@ -164,7 +167,7 @@ export function bindInteractions(host: InteractionHost): () => void {
 
   const onMove = (event: InputEvent) => {
     // 自定义工具即使没有拖拽状态也要能接管移动事件（例如套索 / 批注笔）
-    if (tools.active?.onMove?.({ event, host, point: host.point(event), drag })) return
+    if ((host.tools ?? tools).active?.onMove?.({ event, host, point: host.point(event), drag })) return
     if (!drag) return
     if (drag.kind === 'node') {
       const point = host.point(event)
@@ -208,7 +211,7 @@ export function bindInteractions(host: InteractionHost): () => void {
 
   const onUp = (event: InputEvent) => {
     if (!drag) { svg.style.cursor = 'grab'; return }
-    if (tools.active?.onUp?.({ event, host, point: host.point(event), drag })) { drag = null; host.render(); return }
+    if ((host.tools ?? tools).active?.onUp?.({ event, host, point: host.point(event), drag })) { drag = null; host.render(); return }
     if (drag.kind === 'node' || drag.kind === 'group') {
       host.endTransaction()
       host.showGuides?.([])
@@ -274,6 +277,7 @@ export function bindInteractions(host: InteractionHost): () => void {
     if (pinch && pointers.size === 2) {
       const factor = distance() / pinch.distance
       const [a, b] = [...pointers.values()]
+      if (host.allowed?.('zoomable') === false) return
       host.zoomAt?.(pinch.scale * factor, (a.x + b.x) / 2, (a.y + b.y) / 2)
       return
     }
@@ -295,7 +299,7 @@ export function bindInteractions(host: InteractionHost): () => void {
     if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
     const key = event.key.toLowerCase()
     const mod = event.ctrlKey || event.metaKey
-    if (tools.active?.onKey?.({ event, host, point: { x: 0, y: 0 }, drag })) return
+    if ((host.tools ?? tools).active?.onKey?.({ event, host, point: { x: 0, y: 0 }, drag })) return
 
     if (event.key === ' ' && !mod) { spacePressed = true; event.preventDefault(); return }
     if (event.key === 'Escape') {
@@ -339,6 +343,7 @@ export function bindInteractions(host: InteractionHost): () => void {
   const onKeyUp = (event: KeyboardEvent) => { if (event.key === ' ') spacePressed = false }
 
   const onWheel = (event: WheelEvent) => {
+    if (host.allowed?.('zoomable') === false) return
     event.preventDefault()
     const factor = event.deltaY < 0 ? 1.1 : 0.9
     const next = Math.min(3, Math.max(0.05, host.getScale() * factor))

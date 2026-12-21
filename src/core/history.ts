@@ -20,11 +20,13 @@ function serialize(data: DiagramData | undefined): State {
   for (const node of data?.nodes ?? []) { entities.set(key('node', node.id), JSON.stringify(node)); order.nodes.push(node.id) }
   for (const link of data?.links ?? []) { entities.set(key('link', link.id), JSON.stringify(link)); order.links.push(link.id) }
   for (const group of data?.groups ?? []) { entities.set(key('group', group.id), JSON.stringify(group)); order.groups.push(group.id) }
+  if (data?.layers) entities.set('layers', JSON.stringify(data.layers))
   return { entities, order }
 }
 
 function deserialize(state: State): DiagramData {
   return {
+    ...(state.entities.has('layers') ? { layers: JSON.parse(state.entities.get('layers')!) } : {}),
     nodes: state.order.nodes.map(id => JSON.parse(state.entities.get(key('node', id))!) as NodeData),
     links: state.order.links.map(id => JSON.parse(state.entities.get(key('link', id))!) as LinkData),
     ...(state.order.groups.length ? {
@@ -114,6 +116,8 @@ export class History {
   }
 
   /** 把 checkpoint → data 的差异归档；返回是否产生了实际补丁。 */
+  limit = Infinity
+
   private finalize(data: DiagramData): boolean {
     const now = serialize(data)
     const patch = diff(this.checkpoint, now)
@@ -121,6 +125,7 @@ export class History {
     this.gesture = null
     if (!patch) return false
     this.past.push(patch)
+    if (this.past.length > this.limit) this.past.shift()
     return true
   }
 
@@ -153,6 +158,11 @@ export class History {
     return deserialize(next)
   }
 
+  rebase(before: DiagramData, after: DiagramData) {
+    this.finalize(before)
+    this.checkpoint = serialize(after)
+  }
+
   /** 丢弃全部历史并重置检查点（load 新图时使用，可选）。 */
   reset(data?: DiagramData) {
     this.checkpoint = serialize(data)
@@ -163,7 +173,7 @@ export class History {
   }
 
   /** 可撤销步数：已归档补丁 + 当前手势中确实产生的差异。 */
-  get historySize() { return this.past.length + (this.pendingPatch() ? 1 : 0) }
+  get historySize() { return Math.min(this.limit, this.past.length + (this.pendingPatch() ? 1 : 0)) }
   get futureSize() { return this.future.length }
 
   /** 历史占用（字节，按字符串长度估算），用于性能基准。 */

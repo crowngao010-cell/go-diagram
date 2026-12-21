@@ -11,7 +11,13 @@ export type Bounds = { x: number; y: number; width: number; height: number }
  * - 成员节点可以单独拖动，但会被钳制在 bounds 内（contain=false 可关闭约束）。
  * - 布局 / 加载后会调用 refreshGroups 重新贴合成员位置。
  */
-export type GroupData = {
+export type GroupData<T = unknown> = {
+  data?: T
+  type?: string
+  layer?: string
+  hidden?: boolean
+  locked?: boolean
+  permissions?: import("./base").Permissions
   id: string
   /** 成员节点 id 列表 */
   nodes: string[]

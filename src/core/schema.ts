@@ -48,6 +48,16 @@ export function validateDiagram(data: unknown): ValidationIssue[] {
   const links = (data.links ?? []) as unknown[]
   const groups = (data.groups ?? []) as unknown[]
   const ports = new Map<string, Set<string>>()
+  if (data.layers !== undefined) {
+    const ids = new Set<string>()
+    if (!Array.isArray(data.layers)) add('layers', 'LAYERS', '图层必须是数组')
+    else data.layers.forEach((layer, i) => {
+      if (!isRecord(layer) || typeof layer.id !== 'string' || !layer.id || ids.has(layer.id) ||
+          (layer.opacity !== undefined && (!finite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1)) ||
+          (layer.zIndex !== undefined && !finite(layer.zIndex))) add('layers[' + i + ']', 'LAYER', '图层配置错误')
+      else ids.add(layer.id)
+    })
+  }
   const nodeIds = new Set<string>()
   const linkIds = new Set<string>()
   const groupIds = new Set<string>()
@@ -222,6 +232,7 @@ export function migratePayload(payload: DiagramPayload): MigrationResult {
   const data: DiagramData = {
     nodes: structuredClone(payload.data.nodes) as NodeData[],
     links: structuredClone(payload.data.links ?? []) as LinkData[],
+    ...(payload.data.layers ? { layers: structuredClone(payload.data.layers) } : {}),
     ...(payload.data.groups ? { groups: structuredClone(payload.data.groups) as GroupData[] } : {})
   }
 

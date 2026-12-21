@@ -1,3 +1,4 @@
+import './runtime.test'
 import { summary } from './harness'
 
 // 导入即注册用例；顺序即执行顺序

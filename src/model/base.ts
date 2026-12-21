@@ -17,4 +17,23 @@ export type AnimationName =
   | (string & {})
 
 /** groups 可选，旧数据（仅 nodes/links）可直接加载。 */
-export type DiagramData = { nodes: NodeData[]; links: LinkData[]; groups?: GroupData[] }
+export type Permissions = Partial<Record<'readOnly' | 'movable' | 'editable' | 'selectable' |
+  'deletable' | 'copyable' | 'resizable' | 'rotatable' | 'linkable' | 'relinkable' |
+  'groupable' | 'zoomable' | 'pannable', boolean>>
+
+export type LayerData = {
+  id: string
+  name?: string
+  visible?: boolean
+  locked?: boolean
+  opacity?: number
+  zIndex?: number
+  permissions?: Permissions
+}
+
+export type DiagramData<N = unknown, L = unknown> = {
+  nodes: NodeData<N>[]
+  links: LinkData<L>[]
+  groups?: GroupData[]
+  layers?: LayerData[]
+}

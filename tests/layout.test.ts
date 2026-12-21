@@ -145,3 +145,31 @@ suite('同心圆布局', () => {
     ok(minDist > 40, `节点间距 ${minDist.toFixed(1)} 应大于 40`)
   })
 })
+
+import { arrangeSpiral } from '../src/layout/spiral'
+import { computeGroupBounds, nodeBounds, Bounds } from '../src/model/group'
+// @ts-ignore 演示数据由 JS 模块提供
+import { snapshot, concentricData } from '../demo/data.js'
+
+suite('螺旋布局', () => {
+  for (const [name, graph] of [['流程', snapshot()], ['同心圆', concentricData()]] as [string, DiagramData][]) {
+    test(name + '案例节点和独立组合之间无重叠', () => {
+      const positions = arrangeSpiral(graph, { spacing: 48 })
+      eq(positions.size, graph.nodes.length)
+      const nodes = graph.nodes.map(n => ({ ...n, ...positions.get(n.id) }))
+      const separate = (a: Bounds, b: Bounds) =>
+        a.x + a.width + 47.99 <= b.x || b.x + b.width + 47.99 <= a.x ||
+        a.y + a.height + 47.99 <= b.y || b.y + b.height + 47.99 <= a.y
+      nodes.forEach((a, i) => {
+        for (const b of nodes.slice(i + 1)) ok(separate(nodeBounds(a), nodeBounds(b)))
+      })
+      const frames: Bounds[] = []
+      for (const group of graph.groups ?? []) {
+        const frame = computeGroupBounds({ ...graph, nodes }, group)
+        for (const other of frames) ok(separate(frame, other))
+        for (const n of nodes) if (!group.nodes.includes(n.id)) ok(separate(frame, nodeBounds(n)))
+        frames.push(frame)
+      }
+    })
+  }
+})

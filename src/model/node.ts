@@ -40,7 +40,13 @@ export type PortData = {
   maxConnections?: number
 }
 
-export type NodeData = {
+export type NodeData<T = unknown> = {
+  data?: T
+  type?: string
+  layer?: string
+  hidden?: boolean
+  locked?: boolean
+  permissions?: import("./base").Permissions
   ports?: PortData[]
   angle?: number
   id: string

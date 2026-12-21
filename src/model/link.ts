@@ -14,7 +14,13 @@ export type LinkLabel = {
   avoidNodes?: boolean
 }
 
-export type LinkData = {
+export type LinkData<T = unknown> = {
+  data?: T
+  type?: string
+  layer?: string
+  hidden?: boolean
+  locked?: boolean
+  permissions?: import("./base").Permissions
   id: string
   fromPort?: string
   toPort?: string

@@ -76,7 +76,7 @@ type Gesture = {
   finish(commit: boolean): void
 }
 
-export function bindEditing(diagram: Diagram, svg: SVGSVGElement, interrupt: () => void) {
+export function bindEditing(diagram: Diagram<any, any>, svg: SVGSVGElement, interrupt: () => void) {
   const vm = diagram.viewModel
   const world = (event: MouseEvent) => diagram.clientToWorld(event.clientX, event.clientY)
   let active: Gesture | undefined
@@ -144,6 +144,7 @@ export function bindEditing(diagram: Diagram, svg: SVGSVGElement, interrupt: () 
     const handle = target.getAttribute('data-transform')
     const start = world(event)
     if (node && port) {
+      if (!vm.allowed('linkable', node.id)) return
       const input = node.ports?.find(p => p.id === port)?.direction === 'in'
       while (vm.getLink('edge-' + ++seq)) { /* skip imported ids */ }
       return connect({
@@ -153,6 +154,7 @@ export function bindEditing(diagram: Diagram, svg: SVGSVGElement, interrupt: () 
       }, input ? 'from' : 'to', false)
     }
     if (link && bend !== null) {
+      if (!vm.allowed('relinkable', link.id)) return
       if (bend === 'from' || bend === 'to') return connect(link, bend, true)
       const points = link.points?.slice() ?? []
       if (event.altKey) {
@@ -174,7 +176,9 @@ export function bindEditing(diagram: Diagram, svg: SVGSVGElement, interrupt: () 
       }
     }
     if (node && handle) {
-      const nodes = structuredClone(vm.data.nodes.filter(n => vm.selectedNodes.has(n.id)))
+      const action = handle === 'rotate' ? 'rotatable' : 'resizable'
+      if (!vm.allowed(action, node.id)) return
+      const nodes = structuredClone(vm.data.nodes.filter(n => vm.selectedNodes.has(n.id) && vm.allowed(action, n.id)))
       const base = nodes.find(n => n.id === node.id)!
       vm.beginTransaction()
       svg.style.cursor = handle === 'rotate' ? 'move' : handle + '-resize'

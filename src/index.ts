@@ -29,3 +29,8 @@ export * from './route/Route'
 export * from './adapters/framework'
 
 export * from './core/editing'
+
+export * from './reactivity/index'
+export * from './runtime/context'
+export * from './runtime/store'
+export * from './runtime/api'
