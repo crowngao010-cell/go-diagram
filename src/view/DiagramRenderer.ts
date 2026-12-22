@@ -193,6 +193,7 @@ export class DiagramRenderer {
             }
         }
         this.displayed = new Map(data.nodes.map(({id,x,y}) => [id, {x,y}]))
+        if (this.context?.project) data = this.context.project(data)
         data = displayData(data)
         const graph = visibleGraph(data)
         const culling = this.incremental && options.cull !== false

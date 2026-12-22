@@ -41,6 +41,7 @@ export type PortData = {
 }
 
 export type NodeData<T = unknown> = {
+  view?: string
   data?: T
   type?: string
   layer?: string

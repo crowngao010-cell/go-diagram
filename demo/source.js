@@ -74,6 +74,15 @@ export const PAGE_SOURCES = {
     { path: 'src/layout/simple.ts', label: '基础布局', note: 'Grid / Circular / Tree' },
     { path: 'src/layout/Layout.ts', label: '布局导出', note: '布局模块统一出口' }
   ],
+  business: [
+    { path: 'demo/pages/business.js', label: '监控拓扑', note: 'v1.4 · demo/pages/business.js' },
+    { path: 'demo/pages/hosts.js', label: '框架回传', note: 'v1.4 · demo/pages/hosts.js' },
+    { path: 'src/runtime/views.ts', label: '声明式视图', note: 'v1.4 · src/runtime/views.ts' },
+    { path: 'src/runtime/changes.ts', label: '字段变更', note: 'v1.4 · src/runtime/changes.ts' },
+    { path: 'src/runtime/inspector.ts', label: '属性草稿', note: 'v1.4 · src/runtime/inspector.ts' },
+    { path: 'src/adapters/framework.ts', label: '宿主适配', note: 'v1.4 · src/adapters/framework.ts' },
+    { path: 'src/core/history.ts', label: '历史回放', note: 'v1.4 · src/core/history.ts' },
+  ],
   runtime: [
     { path: 'demo/pages/runtime.js', label: '运行时演示', note: 'v1.3 · demo/pages/runtime.js' },
     { path: 'src/reactivity/index.ts', label: '响应式', note: 'v1.3 · src/reactivity/index.ts' },

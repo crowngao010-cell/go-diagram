@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>服务监控与编辑 · go-diagram</title>
+  <link rel="stylesheet" href="/demo/demo.css">
+  <style>
+    body { display:block; overflow:auto }
+    main { max-width:1160px; padding:24px; margin:auto }
+    nav, .actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+    nav a { margin-right:auto; color:#0369a1 }
+    article { display:grid; grid-template-columns:minmax(0,1fr) 290px; gap:16px; margin:18px 0 }
+    section, aside, #stage { background:white; border:1px solid #dbe5ee; border-radius:14px; padding:18px }
+    #stage { padding:0; height:360px; overflow:hidden }
+    aside { display:grid; gap:10px }
+    aside input, aside select { box-sizing:border-box; width:100%; padding:8px; border:1px solid #b9cbd7; border-radius:6px }
+    pre { overflow:auto; max-height:170px; color:#164e63 }
+    output { color:#075985; display:block; margin:10px 0 }
+    #host { height:130px }
+    h2 { font-size:17px; margin-top:0 }
+    @media(max-width:760px) { article { grid-template-columns:1fr } }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="/">← 演示站</a><a href="/docs/v1.4.md">API 指南</a><button id="viewSource">查看源码</button></nav>
+  <h1>服务监控与编辑</h1>
+  <p>调整服务名称并提交，再推送告警、撤销。名称恢复，CPU 和流量保留最新值。拖动节点可查看坐标变更。</p>
+  <div class="actions">
+    <button id="alarm" class="primary">推送告警</button>
+    <button id="normal">恢复正常</button>
+    <button id="live">开始模拟推送</button>
+    <button id="flow">调整流量</button>
+    <button id="undo">撤销</button>
+    <button id="redo">重做</button>
+    <button id="fit">适应画布</button>
+  </div>
+  <article>
+    <div id="stage"></div>
+    <aside>
+      <h2>属性草稿</h2>
+      <select id="target" aria-label="编辑对象"></select>
+      <label>服务名称<input id="name"></label>
+      <label>告警阈值（1–100）<input id="limit" type="number"></label>
+      <div class="actions">
+        <button id="save" class="primary">提交</button>
+        <button id="cancel">取消</button>
+        <button id="lock">锁定 / 解锁</button>
+      </div>
+      <output id="message" aria-live="polite"></output>
+    </aside>
+  </article>
+  <section>
+    <h2>依赖与变更检查器</h2>
+    <output id="stats"></output>
+    <pre id="changes">等待第一次变更</pre>
+  </section>
+  <section id="adapters">
+    <h2>受控组件回传</h2>
+    <p>选择宿主后点击计数，每次编辑只回传一次。React 和 Vue 示例按需从 CDN 加载运行时。</p>
+    <div class="actions">
+      <button id="vanilla">原生</button><button id="react">React</button><button id="vue">Vue</button>
+      <button id="increment">计数 +1</button><span id="calls"></span>
+    </div>
+    <div id="host"></div>
+  </section>
+</main>
+<script type="module" src="/demo/pages/business.js"></script>
+</body>
+</html>

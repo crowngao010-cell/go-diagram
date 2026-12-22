@@ -12,6 +12,7 @@ export interface DiagramOptions<N = unknown, L = unknown> {
   permissions?: Permissions
   history?: { enabled?: boolean; limit?: number }
   viewport?: { zoom?: number; minZoom?: number; maxZoom?: number; autoFit?: boolean }
+  views?: import('./views').ViewDefinition[]
   plugins?: DiagramPlugin[]
 }
 

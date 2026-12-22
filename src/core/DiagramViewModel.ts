@@ -319,6 +319,8 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     const selected = this.selection
     const length = this.queued.length
     const dirty = this.dirty
+    const touched = new Map(this.touched)
+    const full = this.fullRefresh
     const depth = ++this.atomicDepth
     let closed = false
     const finish = (commit: boolean) => {
@@ -333,6 +335,8 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
         this.selectedLinks = new Set(selected.links)
         this.queued.length = length
         this.dirty = dirty
+        this.touched = touched
+        this.fullRefresh = full
         super.emit('transaction:rollback', name)
         return
       }
@@ -343,7 +347,7 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
       if (modified) {
         if (record) this.history.record(before)
         else this.history.rebase(before, this.data)
-        this.changed()
+        this.publishChanges()
       }
       queue.forEach(notify => notify())
       super.emit('transaction:commit', name)
@@ -375,13 +379,24 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     return true
   }
 
+  updateGroup(id: string, changes: Partial<GroupData>) {
+    const group = this.getGroup(id)
+    if (!group || !this.allowed('editable', id)) return
+    if ('nodes' in changes || 'parent' in changes) throw new Error('Use group membership methods')
+    this.snapshot()
+    Object.assign(group, structuredClone(changes), { id })
+    this.changed()
+  }
+
   updateNode(id: string, changes: Partial<NodeData>) {
     if (!this.allowed('editable', id, changes.locked === false && Object.keys(changes).length === 1)) return
     const node = this.getNode(id)
     if (!node || !this.canChangeNode(id, changes)) return
+    if (Object.entries(changes).every(([key, value]) =>
+      JSON.stringify(Reflect.get(node, key)) === JSON.stringify(value))) return
     this.snapshot()
     Object.assign(node, structuredClone(changes), { id })
-    this.changed()
+    this.changed(node)
     this.emit('nodeUpdated', node)
   }
 
@@ -664,6 +679,7 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     this.pruneSelection()
   }
 
+  get historyConflicts() { return this.history.conflicts }
   get historySize() { return this.history.historySize }
   get futureSize() { return this.history.futureSize }
   /** 增量历史的内存统计，供基准脚本与演示页展示。 */
@@ -698,5 +714,23 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
 
   notifyChange() { this.changed() }
 
-  private changed() { this.emit('changed', this.data) }
+  private touched = new Map<string, NodeData>()
+  private fullRefresh = false
+  changedNodes?: NodeData[]
+
+  private changed(node?: NodeData) {
+    if (node) this.touched.set(node.id, node)
+    else this.fullRefresh = true
+    if (this.atomicDepth) this.dirty = true
+    else this.publishChanges()
+  }
+
+  private publishChanges() {
+    const previous = this.changedNodes
+    this.changedNodes = this.fullRefresh ? undefined : [...this.touched.values()]
+    this.touched.clear()
+    this.fullRefresh = false
+    try { this.emit('changed', this.data) }
+    finally { this.changedNodes = previous }
+  }
 }

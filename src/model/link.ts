@@ -15,6 +15,7 @@ export type LinkLabel = {
 }
 
 export type LinkData<T = unknown> = {
+  view?: string
   data?: T
   type?: string
   layer?: string

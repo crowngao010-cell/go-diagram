@@ -1,3 +1,4 @@
+import { createProjection } from '../runtime/views'
 import { DiagramContext, DiagramPlugin, RenderScheduler } from '../runtime/context'
 import type { DiagramOptions } from '../runtime/api'
 import { GraphStore, GraphPatch } from '../runtime/store'
@@ -90,6 +91,33 @@ export class Diagram<N = unknown, L = unknown> {
         }
     }
     node(id: string) { return this.store.node(id) }
+    link(id: string) { return this.store.link(id) }
+    group<G = unknown>(id: string) { return this.store.group<G>(id) }
+
+    updateFields<K extends 'node' | 'link' | 'group'>(
+        kind: K, id: string,
+        fields: Partial<K extends 'node' ? N : K extends 'link' ? L : Record<string, unknown>>,
+        options: { source?: string; history?: boolean } = {}
+    ) {
+        const previous = this.source
+        this.source = options.source ?? previous
+        try {
+            const update = () => {
+                const item = kind === 'node' ? this.vm.getNode(id)
+                    : kind === 'link' ? this.vm.getLink(id) : this.vm.getGroup(id)
+                if (!item) throw new Error('Unknown ' + kind + ': ' + id)
+                const data = { ...(item.data ?? {}), ...fields }
+                if (kind === 'node') this.vm.updateNode(id, { data })
+                else if (kind === 'link') this.vm.updateLink(id, { data })
+                else this.vm.updateGroup(id, { data })
+            }
+            if (this.vm.inTransaction) update()
+            else this.transaction('fields', update, options.history !== false)
+        } finally {
+            this.source = previous
+        }
+    }
+
     watch<T>(read: () => T, cb: (value: T, old: T) => void) {
         const stop = watch(read, cb)
         this.lifetime.push(stop)
@@ -192,7 +220,10 @@ export class Diagram<N = unknown, L = unknown> {
 
     constructor(container?: string | HTMLElement, data?: DiagramData<N,L>, private options?: DiagramOptions<N,L>) {
         this.vm = new DiagramViewModel(data)
-        this.store = new GraphStore<N,L>(this.vm)
+        this.store = new GraphStore<N,L>(this.vm, (operations, version) => {
+            this.context.emit('changeset:committed', { operations, version, source: this.source })
+        })
+        if (options?.views?.length) this.context.project = createProjection(this.store.fields, options.views)
         this.setPermissions(options?.permissions ?? {})
         this.vm.setHistoryLimit(options?.history?.enabled === false ? 0 : options?.history?.limit ?? Infinity)
         this.gridOptions = options?.grid
@@ -503,8 +534,19 @@ export class Diagram<N = unknown, L = unknown> {
     applyLayout(name: string, options?: LayoutOptions, animate = true) {
         this.layout(name, options, animate)
     }
-    undo() { this.vm.undo(); this.context.emit('history:undo', undefined) }
-    redo() { this.vm.redo(); this.context.emit('history:redo', undefined) }
+    undo() { this.replay('undo') }
+    redo() { this.replay('redo') }
+
+    private replay(direction: 'undo' | 'redo') {
+        if (!this.vm.allowed('editable')) return
+        const old = this.source
+        this.source = direction
+        try {
+            this.vm[direction]()
+            if (this.vm.historyConflicts.length) this.context.emit('history:conflict', this.vm.historyConflicts)
+            this.context.emit(direction === 'undo' ? 'history:undo' : 'history:redo', undefined)
+        } finally { this.source = old }
+    }
     selectAll() { this.vm.selectAll() }
     clearSelection() { this.vm.clearSelection() }
     copy() { this.clipboard = this.vm.copySelection() }
@@ -788,18 +830,21 @@ export class Diagram<N = unknown, L = unknown> {
 
     /** 当前画布的静态 SVG 字符串；可选背景、网格与 XML 声明。 */
     toSVG(options?: ExportOptions): string {
+        this.flush()
         return exportSVG({ toSVG: () => new XMLSerializer().serializeToString(this.svg) },
             { grid: this.grid.enabled, ...options })
     }
 
     /** 导出 PNG dataURL（经 canvas 光栅化）。 */
     exportPNG(options?: ExportOptions): Promise<string> {
+        this.flush()
         return exportPNG({ toSVG: () => new XMLSerializer().serializeToString(this.svg) },
             { grid: this.grid.enabled, ...options })
     }
 
     /** 导出单页 PDF 字节（JPEG 图像 XObject，无第三方依赖）。 */
     exportPDF(options?: ExportOptions) {
+        this.flush()
         return exportPDF({ toSVG: () => new XMLSerializer().serializeToString(this.svg) },
             { grid: this.grid.enabled, ...options })
     }

@@ -8,6 +8,8 @@ import type { NodeData, LinkData, DiagramData } from '../model/types'
 import type { ViewState } from '../core/persistence'
 
 export type RuntimeEvents = {
+  'changeset:committed': import('./changes').ChangeSet
+  'history:conflict': string[]
   mounted: Diagram<any, any>
   unmounted: Diagram<any, any>
   destroyed: Diagram<any, any>
@@ -42,6 +44,7 @@ export interface DiagramPlugin {
 export function definePlugin(plugin: DiagramPlugin) { return plugin }
 
 export class DiagramContext extends EventBus<RuntimeEvents> {
+  project?: (data: DiagramData) => DiagramData
   theme = themes.active.name
   route = routers.default
   renderer = renderers.active.name

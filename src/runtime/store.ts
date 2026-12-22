@@ -1,6 +1,7 @@
 import { DiagramViewModel } from '../core/DiagramViewModel'
 import { DiagramData, NodeData, LinkData, LayerData } from '../model/types'
-import { signal, toRaw } from '../reactivity/index'
+import { FieldIndex, EntityKind, Operation } from './changes'
+import { batch, signal, toRaw } from '../reactivity/index'
 import { assertValidDiagram } from '../core/schema'
 
 type Changes<T extends { id: string }> = {
@@ -31,21 +32,47 @@ function merge<T extends { id: string }>(items: T[], patch: Changes<T> = {}) {
 export class GraphStore<N = unknown, L = unknown> {
   readonly revision = signal(0)
   private version = 0
+  private versions = new Map<string, number>()
+
+  fieldVersion(kind: EntityKind, id: string, field: string) {
+    const version = (name?: string) => this.versions.get(JSON.stringify([kind, id, name])) ?? 0
+    return Math.max(version(), version(field))
+  }
   private nodeIndex = new Map<string, NodeData<N>>()
   private linkIndex = new Map<string, LinkData<L>>()
 
-  constructor(private vm: DiagramViewModel) {
+  readonly fields = new FieldIndex()
+
+  constructor(private vm: DiagramViewModel, commit?: (operations: Operation[], version: number) => void) {
+    this.fields.sync(vm.data)
     this.index()
     vm.on('transaction:rollback', () => this.index())
     vm.on('changed', () => {
-      this.index()
-      this.revision.value = ++this.version
+      batch(() => {
+        const operations = this.fields.sync(vm.data, vm.changedNodes)
+        if (!vm.changedNodes) this.index()
+        if (!operations.length) return
+        for (const { kind, id, path } of operations) {
+          if (!path.length || path[0] === 'data') {
+            this.versions.set(JSON.stringify([kind, id, path[1]]), this.version + 1)
+          }
+        }
+        this.revision.value = ++this.version
+        commit?.(operations, this.version)
+      })
     })
   }
 
   private index() {
-    this.nodeIndex = new Map(this.data.nodes.map(n => [n.id, n]))
-    this.linkIndex = new Map(this.data.links.map(l => [l.id, l]))
+    const refresh = <T extends { id: string }>(index: Map<string, T>, items: T[]) => {
+      for (const item of items) if (index.get(item.id) !== item) index.set(item.id, item)
+      if (index.size !== items.length) {
+        const ids = new Set(items.map(item => item.id))
+        for (const id of index.keys()) if (!ids.has(id)) index.delete(id)
+      }
+    }
+    refresh(this.nodeIndex, this.data.nodes)
+    refresh(this.linkIndex, this.data.links)
   }
 
   get data() {
@@ -73,10 +100,24 @@ export class GraphStore<N = unknown, L = unknown> {
   }
 
   // 每次读取都解析当前实体，撤销和载入替换对象后旧句柄仍有效。
-  node(id: string): NodeData<N> & { data: N } {
+  node(id: string) {
+    return this.handle('node', id) as NodeData<N> & { data: N }
+  }
+
+  link(id: string) {
+    return this.handle('link', id) as LinkData<L> & { data: L }
+  }
+
+  group<G>(id: string) {
+    return this.handle('group', id) as import('../model/types').GroupData<G> & { data: G }
+  }
+
+  private handle(kind: Exclude<EntityKind, 'layer'>, id: string) {
+    const current = () => kind === 'node' ? this.vm.getNode(id)
+      : kind === 'link' ? this.vm.getLink(id) : this.vm.getGroup(id)
     const read = (path: PropertyKey[]) => {
-      const item = this.getNode(id)
-      if (!item) throw new Error('Unknown node: ' + id)
+      const item = this.vm.inTransaction ? current() : this.fields.read(kind, id)
+      if (!item) throw new Error('Unknown ' + kind + ': ' + id)
       return path.reduce<object>((obj, key) => Reflect.get(obj, key), item)
     }
     const wrap = (path: PropertyKey[]): object => {
@@ -84,12 +125,15 @@ export class GraphStore<N = unknown, L = unknown> {
         if ([...path, key].some(k => ['__proto__', 'constructor', 'prototype'].includes(String(k)))) return false
         const field = path[0] ?? key
         if (typeof field !== 'string' || ['id','__proto__','constructor','prototype'].includes(field)) return false
-        const item = this.getNode(id)!
+        const item = current()!
         const next = structuredClone(item)
         const owner = path.reduce<object>((obj, k) => Reflect.get(obj, k), next)
         if (remove) Reflect.deleteProperty(owner, key)
         else Reflect.set(owner, key, structuredClone(toRaw(value)))
-        this.vm.updateNode(id, { [field]: Reflect.get(next, field) })
+        const patch = { [field]: Reflect.get(next, field) }
+        if (kind === 'node') this.vm.updateNode(id, patch)
+        else if (kind === 'link') this.vm.updateLink(id, patch)
+        else this.vm.updateGroup(id, patch)
         return true
       }
       return new Proxy(Array.isArray(read(path)) ? [] : {}, {
@@ -103,7 +147,7 @@ export class GraphStore<N = unknown, L = unknown> {
         deleteProperty: (_, key) => change(key, undefined, true)
       })
     }
-    return wrap([]) as NodeData<N> & { data: N }
+    return wrap([])
   }
 
   applyPatch(patch: GraphPatch<N,L>) {

@@ -1,3 +1,5 @@
+import { record } from '../runtime/changes'
+import { assertValidDiagram } from './schema'
 import type { DiagramData, GroupData, LinkData, NodeData } from '../model/types'
 
 /** 三类实体的 id 顺序，恢复现场时保证渲染顺序与原来一致。 */
@@ -54,13 +56,45 @@ function diff(before: State, after: State): Patch | undefined {
   return patch
 }
 
-function applyPatch(state: State, patch: Patch, side: 'before' | 'after'): State {
+function applyPatch(state: State, patch: Patch, side: 'before' | 'after', conflicts: string[]): State {
   const entities = new Map(state.entities)
-  for (const [k, value] of patch[side]) {
-    if (value === null) entities.delete(k)
-    else entities.set(k, value)
+  const undo = side === 'before'
+  const origin = undo ? patch.after : patch.before
+  const from = undo ? patch.orderAfter : patch.orderBefore
+  const to = undo ? patch.orderBefore : patch.orderAfter
+  const order = { ...state.order }
+  for (const type of Object.keys(order) as (keyof Order)[]) {
+    if (JSON.stringify(from[type]) === JSON.stringify(to[type])) continue
+    if (JSON.stringify(order[type]) !== JSON.stringify(from[type])) throw Error('History order conflict: ' + type)
+    order[type] = to[type]
   }
-  return { entities, order: side === 'before' ? patch.orderBefore : patch.orderAfter }
+
+  function merge(live: unknown, expected: unknown, target: unknown, path: string): unknown {
+    if (JSON.stringify(expected) === JSON.stringify(target)) return live
+    if (JSON.stringify(live) === JSON.stringify(expected)) return target
+    if (record(live) && record(expected) && record(target)) {
+      const result = Object.assign(Object.create(null), live)
+      for (const key of new Set([...Object.keys(expected), ...Object.keys(target)])) {
+        result[key] = merge(live[key], expected[key], target[key], path + '.' + key)
+      }
+      return result
+    }
+    conflicts.push(path)
+    return live
+  }
+
+  for (const [k, target] of patch[side]) {
+    const live = entities.get(k) ?? null
+    const expected = origin.get(k) ?? null
+    if (live === expected) {
+      if (target === null) entities.delete(k)
+      else entities.set(k, target)
+    } else {
+      if (!live || !target || !expected) throw Error('History entity conflict: ' + k)
+      entities.set(k, JSON.stringify(merge(JSON.parse(live), JSON.parse(expected), JSON.parse(target), k)))
+    }
+  }
+  return { entities, order }
 }
 
 const bytesOf = (patch: Patch) => {
@@ -116,6 +150,7 @@ export class History {
   }
 
   /** 把 checkpoint → data 的差异归档；返回是否产生了实际补丁。 */
+  conflicts: string[] = []
   limit = Infinity
 
   private finalize(data: DiagramData): boolean {
@@ -140,9 +175,12 @@ export class History {
 
   undo(data: DiagramData): DiagramData | undefined {
     this.finalize(data)
-    const patch = this.past.pop()
+    this.conflicts = []
+    const patch = this.past[this.past.length - 1]
     if (!patch) return undefined
-    const previous = applyPatch(serialize(data), patch, 'before')
+    const previous = applyPatch(serialize(data), patch, 'before', this.conflicts)
+    assertValidDiagram(deserialize(previous))
+    this.past.pop()
     this.checkpoint = previous
     this.future.push(patch)
     return deserialize(previous)
@@ -150,9 +188,12 @@ export class History {
 
   redo(data: DiagramData): DiagramData | undefined {
     this.finalize(data)
-    const patch = this.future.pop()
+    this.conflicts = []
+    const patch = this.future[this.future.length - 1]
     if (!patch) return undefined
-    const next = applyPatch(serialize(data), patch, 'after')
+    const next = applyPatch(serialize(data), patch, 'after', this.conflicts)
+    assertValidDiagram(deserialize(next))
+    this.future.pop()
     this.checkpoint = next
     this.past.push(patch)
     return deserialize(next)

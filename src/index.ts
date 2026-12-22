@@ -34,3 +34,7 @@ export * from './reactivity/index'
 export * from './runtime/context'
 export * from './runtime/store'
 export * from './runtime/api'
+
+export type { ChangeSet, Operation, EntityKind } from './runtime/changes'
+export * from './runtime/views'
+export * from './runtime/inspector'
