@@ -1,3 +1,5 @@
+import './spatial.test'
+import './components.test'
 import './business.test'
 import './runtime.test'
 import { summary } from './harness'

@@ -6,6 +6,7 @@ import type { DiagramData } from '../model/types'
 /** 通用适配选项：受控 data / onChange / 生命周期回调，不依赖具体框架。 */
 export type AdapterOptions = {
   incremental?: boolean
+  components?: import('../view/components').NodeComponent<any>[]
   views?: import('../runtime/views').ViewDefinition[]
   data?: DiagramData
   /** 视图模型变更时回调，返回最新数据（用于受控组件同步） */
@@ -27,8 +28,8 @@ export function createAdapter(options: AdapterOptions = {}) {
     get instance(): Diagram | null { return diagram },
     mount(container: string | HTMLElement): Diagram {
       if (diagram) return diagram
-      diagram = options.incremental
-        ? createDiagram({ container, data: options.data && plain(options.data), views: options.views })
+      diagram = options.incremental || options.components?.length
+        ? createDiagram({ container, data: options.data && plain(options.data), views: options.views, components: options.components })
         : new Diagram(container, options.data)
       unsubscribe = diagram.viewModel.on('changed', data => {
         if (!receiving) options.onChange?.(options.incremental ? plain(data) : data)
@@ -113,6 +114,7 @@ export function createVueComponent(Vue: any) {
     props: {
       incremental: Boolean,
       views: Array,
+      components: Array,
       data: { type: Object, default: undefined },
       onChange: { type: Function, default: undefined },
       onReady: { type: Function, default: undefined }
@@ -125,6 +127,7 @@ export function createVueComponent(Vue: any) {
           data: props.data,
           incremental: props.incremental,
           views: props.views,
+          components: props.components,
           ...(props.onChange ? { onChange: props.onChange } : {}),
           ...(props.onReady ? { onReady: props.onReady } : {})
         })

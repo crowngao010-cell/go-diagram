@@ -41,6 +41,7 @@ export type PortData = {
 }
 
 export type NodeData<T = unknown> = {
+  component?: string
   view?: string
   data?: T
   type?: string

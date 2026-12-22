@@ -74,6 +74,21 @@ export const PAGE_SOURCES = {
     { path: 'src/layout/simple.ts', label: '基础布局', note: 'Grid / Circular / Tree' },
     { path: 'src/layout/Layout.ts', label: '布局导出', note: '布局模块统一出口' }
   ],
+  scale: [
+    { path: 'demo/pages/scale.js', label: '万节点与测量', note: 'v1.6 · demo/pages/scale.js' },
+    { path: 'src/view/spatial.ts', label: '空间索引', note: 'v1.6 · src/view/spatial.ts' },
+    { path: 'src/view/scene.ts', label: '几何缓存', note: 'v1.6 · src/view/scene.ts' },
+    { path: 'src/view/components.ts', label: '组件测量', note: 'v1.6 · src/view/components.ts' },
+    { path: 'src/view/DiagramRenderer.ts', label: '视口裁剪', note: 'v1.6 · src/view/DiagramRenderer.ts' },
+    { path: 'tests/bench-pan.ts', label: '平移基准', note: 'v1.6 · tests/bench-pan.ts' },
+  ],
+  components: [
+    { path: 'demo/pages/components.js', label: '混合组件', note: 'v1.5 · demo/pages/components.js' },
+    { path: 'src/view/components.ts', label: '组件生命周期', note: 'v1.5 · src/view/components.ts' },
+    { path: 'src/adapters/components.ts', label: '框架桥接', note: 'v1.5 · src/adapters/components.ts' },
+    { path: 'src/adapters/framework.ts', label: '宿主适配', note: 'v1.5 · src/adapters/framework.ts' },
+    { path: 'src/view/DiagramRenderer.ts', label: '渲染帧', note: 'v1.5 · src/view/DiagramRenderer.ts' },
+  ],
   business: [
     { path: 'demo/pages/business.js', label: '监控拓扑', note: 'v1.4 · demo/pages/business.js' },
     { path: 'demo/pages/hosts.js', label: '框架回传', note: 'v1.4 · demo/pages/hosts.js' },

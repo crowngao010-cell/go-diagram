@@ -1,3 +1,4 @@
+import { ComponentLayer, NodeComponent } from '../view/components'
 import { createProjection } from '../runtime/views'
 import { DiagramContext, DiagramPlugin, RenderScheduler } from '../runtime/context'
 import type { DiagramOptions } from '../runtime/api'
@@ -54,6 +55,7 @@ export class Diagram<N = unknown, L = unknown> {
         execute: (name: string) => this.transaction(name, () => this.context.execute(name))
     }
     readonly store: GraphStore<N,L>
+    private components = new Map<string, NodeComponent<N>>()
     private mounted = false
     private source = 'local'
     private lifetime: Unsubscribe[] = []
@@ -123,7 +125,10 @@ export class Diagram<N = unknown, L = unknown> {
         this.lifetime.push(stop)
         return stop
     }
-    setPermissions(value: Permissions) { Object.assign(this.vm.permissions, value) }
+    setPermissions(value: Permissions) {
+        Object.assign(this.vm.permissions, value)
+        if (this.mounted && this.components.size) this.invalidate()
+    }
     setReadOnly(readOnly: boolean) { this.setPermissions({ readOnly }) }
     lockNode(id: string) { this.updateNode(id, { locked: true }) }
     unlockNode(id: string) { this.updateNode(id, { locked: false }) }
@@ -131,7 +136,24 @@ export class Diagram<N = unknown, L = unknown> {
     showNode(id: string) { this.updateNode(id, { hidden: false }) }
     use(plugin: DiagramPlugin) { this.context.install(this, plugin); return this }
     unuse(name: string) { this.context.uninstall(name) }
-    invalidate() { this.scheduler.schedule() }
+    invalidate() {
+        this.renderer?.invalidateScene()
+        this.scheduler.schedule()
+    }
+
+    setOverscan(pixels: number) {
+        if (!Number.isFinite(pixels) || pixels < 0) throw RangeError('Invalid overscan')
+        this.context.overscan = pixels
+        if (this.mounted) this.render()
+    }
+
+    setSpatialIndex(enabled: boolean) {
+        this.context.spatialIndex = enabled
+        if (this.mounted) {
+            this.renderer.invalidateScene()
+            this.render()
+        }
+    }
     invalidateNode(id: string) { if (this.vm.getNode(id)) this.invalidate() }
     invalidateLink(id: string) { if (this.vm.getLink(id)) this.invalidate() }
     flush() { this.scheduler.flush() }
@@ -219,6 +241,17 @@ export class Diagram<N = unknown, L = unknown> {
     private alignmentConfig: AlignmentConfig = { ...DEFAULT_ALIGNMENT }
 
     constructor(container?: string | HTMLElement, data?: DiagramData<N,L>, private options?: DiagramOptions<N,L>) {
+        this.context.spatialIndex = options?.viewport?.spatialIndex ?? true
+        this.setOverscan(options?.viewport?.overscan ?? 240)
+        for (const component of options?.components ?? []) {
+            if (component.minZoom !== undefined && (!Number.isFinite(component.minZoom) || component.minZoom < 0)) {
+                throw RangeError('Invalid component minZoom')
+            }
+            if (!component.name || this.components.has(component.name)) {
+                throw Error('Invalid or duplicate component: ' + component.name)
+            }
+            this.components.set(component.name, component)
+        }
         this.vm = new DiagramViewModel(data)
         this.store = new GraphStore<N,L>(this.vm, (operations, version) => {
             this.context.emit('changeset:committed', { operations, version, source: this.source })
@@ -259,6 +292,34 @@ export class Diagram<N = unknown, L = unknown> {
         this.svg.style.background = '#f8fafc'
         this.svg.style.cursor = 'grab'
         host.appendChild(this.svg)
+        if (this.components.size) {
+            this.context.componentLayer = new ComponentLayer(host, this.components, node => ({
+                id: node.id,
+                data: node.data,
+                selected: this.vm.isSelected(node.id),
+                editable: this.vm.allowed('editable', node.id),
+                theme: this.currentTheme,
+                update: fields => {
+                    if (this.mounted && this.vm.getNode(node.id)?.component === node.component) {
+                        this.updateFields('node', node.id, fields as Partial<N>, { source: 'component' })
+                    }
+                }
+            }), sizes => {
+                const changes = new Map<string, Partial<NodeData>>()
+                for (const [id, size] of sizes) {
+                    const node = this.vm.getNode(id)
+                    if (!node || !this.vm.allowed('resizable', id) || !this.vm.allowed('editable', id)) continue
+                    if (node.height !== size.height || (size.width !== undefined && node.width !== size.width)) {
+                        changes.set(id, size)
+                    }
+                }
+                if (!changes.size) return
+                const previous = this.source
+                this.source = 'measure'
+                try { this.transaction('measure', () => this.vm.updateNodes(changes), false) }
+                finally { this.source = previous }
+            })
+        }
         this.renderer = new DiagramRenderer(this.svg, this.vm, this.context)
         this.mounted = true
         if (this.gridOptions !== undefined) this.renderer.setGrid(this.gridOptions)
@@ -400,6 +461,8 @@ export class Diagram<N = unknown, L = unknown> {
         this.renderer.cancelTransitions()
         this.disposers.forEach(dispose => dispose())
         this.disposers = []
+        this.context.componentLayer?.destroy()
+        this.context.componentLayer = undefined
         this.menu.destroy()
         this.svg.remove()
         this.context.emit('unmounted', this)

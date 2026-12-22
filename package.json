@@ -1,6 +1,6 @@
 {
     "name": "go-diagram",
-    "version": "1.4.0",
+    "version": "1.6.0",
     "type": "module",
     "license": "MIT",
     "description": "基于 TypeScript、MVVM 与 SVG 的可扩展交互式图编辑器",
@@ -20,6 +20,8 @@
         "dist",
         "docs/v1.3.md",
         "docs/v1.4.md",
+        "docs/v1.5.md",
+        "docs/v1.6.md",
         "upgrades",
         "README.md"
     ],
@@ -30,6 +32,7 @@
         "dev": "vite",
         "test": "tsc --noEmit",
         "test:unit": "node scripts/run-tests.mjs",
+        "bench:pan": "node scripts/run-tests.mjs tests/bench-pan.ts",
         "bench:fields": "node scripts/run-tests.mjs tests/bench-fields.ts",
         "bench": "node scripts/run-tests.mjs tests/bench.ts",
         "gen:data": "node scripts/gen-test-data.mjs",

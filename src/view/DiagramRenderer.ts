@@ -1,5 +1,7 @@
 import type { DiagramContext } from '../runtime/context'
-import { visibleGraph, layoutFrame, displayData } from '../model/visible'
+import { prepareScene, bounds } from './scene'
+import { overlaps } from './spatial'
+import { layoutFrame } from '../model/visible'
 import { DiagramViewModel } from '../core/DiagramViewModel'
 import { Point } from '../model/types'
 import { animations, animationClassName } from '../animation/Animation'
@@ -40,6 +42,9 @@ export type RenderOptions = {
 export type RenderStats = {
   incremental: boolean
   culling: boolean
+  mountedComponents: number
+  indexed: boolean
+  sceneReused: boolean
   totalNodes: number
   totalLinks: number
   drawnNodes: number
@@ -76,15 +81,13 @@ function viewportBounds(offset: Point, scale: number, svg: SVGSVGElement, buffer
   }
 }
 
-function overlaps(a: Rect, b: Rect): boolean {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
-}
-
-function boxOf(node: { x: number; y: number; width?: number; height?: number }): Rect {
-  return { x: node.x, y: node.y, width: node.width ?? DEFAULT_W, height: node.height ?? DEFAULT_H }
-}
-
 export class DiagramRenderer {
+    private scene?: ReturnType<typeof prepareScene>
+    private sceneVersion = -1
+    private definition = ''
+
+    invalidateScene() { this.scene = undefined }
+
     private epoch = typeof performance !== 'undefined' ? performance.now() : Date.now()
     private visuals = new Map<string, NodeVisual>()
     /** 进行中的位置过渡动画，重绘或拖拽时必须取消，否则会拖拽滞后 */
@@ -109,7 +112,7 @@ export class DiagramRenderer {
     /** 实例级网格覆盖；空对象表示完全跟随主题 token */
     private gridOverride: GridConfig = {}
     private stats: RenderStats = {
-      incremental: false, culling: false, totalNodes: 0, totalLinks: 0,
+      incremental: false, culling: false, mountedComponents: 0, indexed: false, sceneReused: false, totalNodes: 0, totalLinks: 0,
       drawnNodes: 0, drawnLinks: 0, reusedNodes: 0, createdNodes: 0,
       reusedLinks: 0, createdLinks: 0, defsRebuilt: false, theme: 'light'
     }
@@ -192,33 +195,28 @@ export class DiagramRenderer {
                 })
             }
         }
-        this.displayed = new Map(data.nodes.map(({id,x,y}) => [id, {x,y}]))
-        if (this.context?.project) data = this.context.project(data)
-        data = displayData(data)
-        const graph = visibleGraph(data)
         const culling = this.incremental && options.cull !== false
-        const viewport = culling ? viewportBounds(offset, scale, this.svg) : undefined
-        const visibleNode = (node: { x: number; y: number; width?: number; height?: number }) =>
-          !viewport || overlaps(boxOf(node), viewport)
-
-        const nodes = new Map(graph.nodes.map(node => [node.id, node]))
-        const centers = new Map(graph.nodes.map(node => [node.id, nodeCenter(node)]))
-        const obstacles: Rect[] = graph.nodes.map(boxOf)
-
-        const drawnNodes = graph.nodes.filter(visibleNode)
-        const drawnNodeIds = new Set(drawnNodes.map(node => node.id))
-        const drawnLinks = graph.links.filter(link => {
-          const from = nodes.get(link.from)
-          const to = nodes.get(link.to)
-          if (!from || !to) return false
-          if (!viewport || drawnNodeIds.has(link.from) || drawnNodeIds.has(link.to)) return true
-          // 两端都在视口外时，用连线包围盒判断是否穿过视口
-          const a = nodeCenter(from), b = nodeCenter(to)
-          return overlaps({
-            x: Math.min(a.x, b.x), y: Math.min(a.y, b.y),
-            width: Math.abs(a.x - b.x), height: Math.abs(a.y - b.y)
-          }, viewport)
-        })
+        const viewport = culling ? viewportBounds(offset, scale, this.svg, this.context?.overscan) : undefined
+        const stable = !!this.context && !this.motion && !this.vm.inTransaction
+        const indexed = stable && this.context?.spatialIndex !== false && data.nodes.length >= 256
+        const reused = stable && this.sceneVersion === this.vm.renderVersion && !!this.scene
+        if (!reused) {
+            const projected = this.context?.project?.(data) ?? data
+            this.scene = prepareScene(projected)
+            this.sceneVersion = stable ? this.vm.renderVersion : -1
+        }
+        const scene = this.scene!
+        // 连续编辑会使每一帧失效，仅在几何复用时建立索引。
+        if (indexed && viewport && (reused || this.sceneVersion === 0)) scene.index()
+        this.displayed = scene.positions
+        this.definition = scene.definition
+        const { graph, nodes, centers, obstacles } = scene
+        data = scene.data
+        const drawnNodes = !viewport ? graph.nodes : scene.nodeIndex?.query(viewport) ??
+            graph.nodes.filter(node => overlaps(bounds(node), viewport))
+        const candidates = !viewport ? graph.links : scene.linkIndex?.query(viewport) ??
+            graph.links.filter(link => overlaps(scene.linkBounds(link), viewport))
+        const drawnLinks = candidates.filter(link => nodes.has(link.from) && nodes.has(link.to))
 
         const crossings = new Map<string, Point[][]>()
         if (drawnLinks.some(link => link.bridge)) {
@@ -236,13 +234,15 @@ export class DiagramRenderer {
         })
 
         this.stats = {
-          incremental: this.incremental, culling,
+          incremental: this.incremental, culling, mountedComponents: 0, indexed: !!scene.nodeIndex && culling, sceneReused: reused,
           totalNodes: graph.nodes.length, totalLinks: graph.links.length,
           drawnNodes: drawnNodes.length, drawnLinks: drawnLinks.length,
           reusedNodes: 0, createdNodes: 0, reusedLinks: 0, createdLinks: 0,
           defsRebuilt: false, theme: theme.name
         }
 
+        this.context?.componentLayer?.draw(drawnNodes, offset, scale)
+        this.stats.mountedComponents = this.context?.componentLayer?.count ?? 0
         const collapsedIds = new Set(graph.collapsed)
         if (!this.incremental) {
           this.renderFull(offset, scale, overlay, options, {
@@ -309,7 +309,7 @@ export class DiagramRenderer {
         // defs 仅在主题 / 图标 symbol / 节点定义变化时重建
         const grid = this.grid
         const defSignature = `${ctx.theme}|${grid.enabled}:${grid.size}:${grid.color}|${icons.getSymbols().length}|${renderers.active.name}|` +
-          ctx.graphNodes.map(n => `${n.id}:${n.shape ?? ''}:${n.width ?? ''}:${n.height ?? ''}:${n.gradient?.join(',') ?? ''}`).join(';')
+          this.definition
         if (defSignature !== this.defsSignature) {
             this.buildDefsInto(layers.defs, ctx.graphNodes)
             this.defsSignature = defSignature

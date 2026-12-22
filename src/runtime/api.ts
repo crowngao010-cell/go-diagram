@@ -11,7 +11,8 @@ export interface DiagramOptions<N = unknown, L = unknown> {
   grid?: GridConfig | boolean
   permissions?: Permissions
   history?: { enabled?: boolean; limit?: number }
-  viewport?: { zoom?: number; minZoom?: number; maxZoom?: number; autoFit?: boolean }
+  viewport?: { overscan?: number; spatialIndex?: boolean; zoom?: number; minZoom?: number; maxZoom?: number; autoFit?: boolean }
+  components?: import('../view/components').NodeComponent<N>[]
   views?: import('./views').ViewDefinition[]
   plugins?: DiagramPlugin[]
 }

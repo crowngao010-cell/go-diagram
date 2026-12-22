@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>混合组件节点 · go-diagram</title>
+  <link rel="stylesheet" href="/demo/demo.css">
+  <style>
+    body { display:block; overflow:auto }
+    main { max-width:1120px; margin:auto; padding:24px }
+    nav, section { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+    nav a { margin-right:auto; color:#0369a1 }
+    #stage { height:460px; margin:16px 0; border:1px solid #cbd5e1; border-radius:14px; overflow:hidden }
+    .counter { position:absolute; inset:10px; border-radius:10px; background:#fff; color:#0f172a; padding:12px; display:grid; grid-template-columns:1fr auto; align-items:center; gap:6px }
+    .counter strong { grid-column:1/-1; font-size:14px }
+    .counter span { font:bold 24px monospace }
+    .counter button { pointer-events:auto; background:#0f766e; color:white; border:0; padding:6px 12px }
+    .counter button:disabled { background:#94a3b8 }
+    .counter.active { background:#ccfbf1 }
+    output { display:block; margin:10px 0; color:#075985 }
+    p { line-height:1.7 }
+  </style>
+</head>
+<body>
+  <main>
+    <nav><a href="/">← 演示站</a><a href="/docs/v1.5.md">API 指南</a><button id="viewSource">查看源码</button></nav>
+    <h1>混合组件节点</h1>
+    <p>拖动卡片空白处移动节点，点击 +1 写入业务数据。默认使用原生 DOM，按需从 CDN 加载 Vue 和 React。导出使用卡片下方的 SVG 文字。</p>
+    <section>
+      <button class="primary" id="load">加载 Vue 与 React</button>
+      <button id="readonly">切换只读</button>
+      <button id="undo">撤销</button>
+      <button id="redo">重做</button>
+      <button id="hide">隐藏 / 显示首卡</button>
+      <button id="layout">切换布局</button>
+      <button id="fit">适应画布</button>
+      <button id="fallback">切换 SVG 预览</button>
+      <button id="export">导出 SVG</button>
+    </section>
+    <div id="stage"></div>
+    <output id="status" aria-live="polite"></output>
+    <output id="stats"></output>
+  </main>
+  <script type="module" src="/demo/pages/components.js"></script>
+</body>
+</html>

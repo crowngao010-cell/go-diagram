@@ -501,7 +501,7 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     const target = this.constrainedPosition(node, x, y)
     node.x = target.x
     node.y = target.y
-    this.changed()
+    this.changed(node)
     this.emit('nodeMoved', node)
   }
 
@@ -725,7 +725,10 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     else this.publishChanges()
   }
 
+  renderVersion = 0
+
   private publishChanges() {
+    this.renderVersion++
     const previous = this.changedNodes
     this.changedNodes = this.fullRefresh ? undefined : [...this.touched.values()]
     this.touched.clear()

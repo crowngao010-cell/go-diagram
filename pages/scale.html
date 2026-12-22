@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>万节点与组件测量 · go-diagram</title>
+  <link rel="stylesheet" href="/demo/demo.css">
+  <style>
+    body { display:block; overflow:auto }
+    main { max-width:1200px; margin:auto; padding:24px }
+    nav, section { display:flex; gap:10px; flex-wrap:wrap; align-items:center }
+    nav a { color:var(--accent); margin-right:auto }
+    #stage { height:clamp(360px,55vh,660px); border:1px solid var(--border); overflow:hidden; border-radius:12px; margin:14px 0 }
+    #metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin:18px 0 }
+    #metrics div { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:14px; font-size:13px }
+    output { display:block; font-size:20px; font-weight:bold; margin-top:6px; color:#0369a1 }
+    .service-card { box-sizing:border-box; padding:12px; border:2px solid #0e7490; border-radius:10px; background:#ecfeff; color:#164e63; font-size:14px; line-height:22px }
+    .service-card button { pointer-events:auto; float:right; padding:3px 6px }
+    #result { color:var(--muted); line-height:1.7 }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="/">← 演示站</a><a href="/docs/v1.6.md">API 指南</a><button id="viewSource">查看源码</button></nav>
+  <h1>万节点与组件测量</h1>
+  <section>
+    <button id="large" class="primary">万节点平移</button>
+    <button id="small">组件自适应</button>
+    <label><input id="index" type="checkbox" checked> 空间索引</label>
+    <label>缓冲区
+      <select id="buffer"><option>0</option><option selected>240</option><option>480</option></select> px
+    </label>
+    <button id="pan">向右浏览</button>
+    <button id="zoom">切换缩放</button>
+    <button id="reset">复位</button>
+    <button id="benchmark">测量 60 次平移</button>
+  </section>
+  <div id="metrics">
+    <div>已绘制 / 总数<output id="drawn"></output></div>
+    <div>HTML 组件<output id="mounted"></output></div>
+    <div>查询方式<output id="method"></output></div>
+    <div>几何缓存<output id="cache"></output></div>
+    <div>首节点高度<output id="height"></output></div>
+  </div>
+  <div id="stage"></div>
+  <div id="result" aria-live="polite"></div>
+</main>
+<script type="module" src="/demo/pages/scale.js"></script>
+</body>
+</html>

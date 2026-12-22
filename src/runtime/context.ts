@@ -44,6 +44,9 @@ export interface DiagramPlugin {
 export function definePlugin(plugin: DiagramPlugin) { return plugin }
 
 export class DiagramContext extends EventBus<RuntimeEvents> {
+  overscan = 240
+  spatialIndex = true
+  componentLayer?: import('../view/components').ComponentLayer
   project?: (data: DiagramData) => DiagramData
   theme = themes.active.name
   route = routers.default

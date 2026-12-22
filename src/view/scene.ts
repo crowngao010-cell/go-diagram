@@ -1,0 +1,56 @@
+import type { DiagramData, NodeData, LinkData } from '../model/types'
+import { visibleGraph, displayData } from '../model/visible'
+import { DEFAULT_W, DEFAULT_H, nodeCenter } from './geometry'
+import { SpatialIndex } from './spatial'
+
+export function bounds(node: NodeData) {
+  const width = node.width ?? DEFAULT_W
+  const height = node.height ?? DEFAULT_H
+  const angle = (node.angle ?? 0) * Math.PI / 180
+  const c = Math.abs(Math.cos(angle))
+  const s = Math.abs(Math.sin(angle))
+  const w = width * c + height * s
+  const h = height * c + width * s
+  return { x: node.x + (width - w) / 2, y: node.y + (height - h) / 2, width: w, height: h }
+}
+
+export function prepareScene(input: DiagramData) {
+  const data = displayData(input)
+  const graph = visibleGraph(data)
+  const nodes = new Map(graph.nodes.map(node => [node.id, node]))
+  const centers = new Map(graph.nodes.map(node => [node.id, nodeCenter(node)]))
+  const obstacles = graph.nodes.map(bounds)
+  const boxes = new Map(graph.nodes.map((node, index) => [node.id, obstacles[index]]))
+  const positions = new Map(input.nodes.map(({ id, x, y }) => [id, { x, y }]))
+  const definition = graph.nodes.map(n =>
+    `${n.id}:${n.shape ?? ''}:${n.width ?? ''}:${n.height ?? ''}:${n.gradient?.join(',') ?? ''}`).join(';')
+
+  function linkBounds(link: LinkData) {
+    const from = nodes.get(link.from)
+    const to = nodes.get(link.to)
+    if (!from || !to) return { x: 0, y: 0, width: 0, height: 0 }
+    const a = boxes.get(link.from)!
+    const b = boxes.get(link.to)!
+    let x = Math.min(a.x, b.x)
+    let y = Math.min(a.y, b.y)
+    let right = Math.max(a.x + a.width, b.x + b.width)
+    let bottom = Math.max(a.y + a.height, b.y + b.height)
+    for (const p of link.points ?? []) {
+      x = Math.min(x, p.x)
+      y = Math.min(y, p.y)
+      right = Math.max(right, p.x)
+      bottom = Math.max(bottom, p.y)
+    }
+    return { x, y, width: right - x, height: bottom - y }
+  }
+
+  return {
+    data, graph, nodes, centers, obstacles, positions, definition, linkBounds,
+    nodeIndex: undefined as SpatialIndex<NodeData> | undefined,
+    linkIndex: undefined as SpatialIndex<LinkData> | undefined,
+    index() {
+      this.nodeIndex ??= new SpatialIndex(graph.nodes, node => boxes.get(node.id)!)
+      this.linkIndex ??= new SpatialIndex(graph.links, linkBounds)
+    }
+  }
+}
