@@ -173,6 +173,19 @@ export class History {
     return changed
   }
 
+  saveGesture() {
+    const checkpoint = this.checkpoint
+    const gesture = this.gesture
+    const past = this.past.slice()
+    const future = this.future.slice()
+    return () => {
+      this.checkpoint = checkpoint
+      this.gesture = gesture
+      this.past = past
+      this.future = future
+    }
+  }
+
   undo(data: DiagramData): DiagramData | undefined {
     this.finalize(data)
     this.conflicts = []

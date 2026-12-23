@@ -1,3 +1,4 @@
+import './precision.test'
 import './spatial.test'
 import './components.test'
 import './business.test'

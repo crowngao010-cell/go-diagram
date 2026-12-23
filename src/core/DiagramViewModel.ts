@@ -285,6 +285,32 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
 
   // ---- 事务：把多次坐标修改合并为一条历史 ----
 
+  private restoreGesture?: () => void
+
+  beginGesture() {
+    const restore = this.history.saveGesture()
+    const positions = this.data.nodes.map(n => ({ n, x: n.x, y: n.y }))
+    const groups = this.groups.map(g => ({ g, bounds: g.bounds && { ...g.bounds } }))
+    this.restoreGesture = () => {
+      for (const { n, x, y } of positions) Object.assign(n, { x, y })
+      for (const { g, bounds } of groups) g.bounds = bounds
+      restore()
+      this.changed()
+    }
+    this.beginTransaction()
+  }
+
+  finishGesture() {
+    this.restoreGesture = undefined
+    this.endTransaction()
+  }
+
+  cancelGesture() {
+    const restore = this.restoreGesture
+    this.finishGesture()
+    restore?.()
+  }
+
   beginTransaction() {
     this.transactionDepth++
     if (this.transactionDepth === 1) this.pendingSnapshot = true
@@ -506,6 +532,18 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
   }
 
   /** 批量平移选中节点，整批只触发一次 changed；组内成员不会越出外框 */
+  canTranslateSelection(delta: Point) {
+    for (const id of this.selectedNodes) {
+      const node = this.getNode(id)
+      if (!node || !this.allowed('movable', id)) return false
+      const x = node.x + delta.x
+      const y = node.y + delta.y
+      const target = this.constrainedPosition(node, x, y)
+      if (target.x !== x || target.y !== y) return false
+    }
+    return true
+  }
+
   translateNodes(delta: Point) {
     const ids = [...this.selectedNodes].filter(id => this.allowed('movable', id))
     const nodes = ids.map(id => this.getNode(id)).filter((n): n is NodeData => !!n)

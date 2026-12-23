@@ -1,3 +1,5 @@
+import { planEdit, EditCommand, EditResult, SizeMode, Distribution } from '../editing/commands'
+import { bounds } from '../view/scene'
 import { ComponentLayer, NodeComponent } from '../view/components'
 import { createProjection } from '../runtime/views'
 import { DiagramContext, DiagramPlugin, RenderScheduler } from '../runtime/context'
@@ -51,6 +53,8 @@ export class Diagram<N = unknown, L = unknown> {
     readonly on = this.context.on.bind(this.context)
     readonly once = this.context.once.bind(this.context)
     readonly commands = {
+        check: (command: EditCommand) => this.edit(command, false),
+        run: (command: EditCommand) => this.edit(command, true),
         register: this.context.register.bind(this.context),
         execute: (name: string) => this.transaction(name, () => this.context.execute(name))
     }
@@ -375,8 +379,13 @@ export class Diagram<N = unknown, L = unknown> {
                 id: node.id, x: node.x, y: node.y,
                 width: node.width ?? 140, height: node.height ?? 60
             })),
-            beginTransaction: () => { this.gestureActive = true; this.vm.beginTransaction() },
-            endTransaction: () => { this.gestureActive = false; this.vm.endTransaction() },
+            snapBoxes: () => this.vm.getVisibleGraph().nodes.map(node => ({ id: node.id, ...bounds(node) })),
+            indexed: () => this.context.spatialIndex,
+            canTranslate: delta => this.vm.canTranslateSelection(delta),
+            canMove: id => this.vm.allowed('movable', id),
+            cancelTransaction: () => { this.gestureActive = false; this.vm.cancelGesture() },
+            beginTransaction: () => { this.gestureActive = true; this.vm.beginGesture() },
+            endTransaction: () => { this.gestureActive = false; this.vm.finishGesture() },
             translateNodes: delta => this.vm.translateNodes(delta),
             translateGroup: (id, delta) => this.vm.translateGroup(id, delta),
             removeSelected: () => this.vm.removeSelected(),
@@ -457,6 +466,11 @@ export class Diagram<N = unknown, L = unknown> {
     unmount() {
         if (!this.mounted) return
         this.mounted = false
+        if (this.gestureActive) {
+            this.gestureActive = false
+            this.vm.cancelGesture()
+            this.guides = []
+        }
         this.scheduler.cancel()
         this.renderer.cancelTransitions()
         this.disposers.forEach(dispose => dispose())
@@ -669,7 +683,11 @@ export class Diagram<N = unknown, L = unknown> {
     }
 
     /** 配置网格吸附与参考线。 */
-    setAlignment(config: Partial<AlignmentConfig>) { this.alignmentConfig = { ...this.alignmentConfig, ...config } }
+    setAlignment(config: Partial<AlignmentConfig>) {
+        const pixels = config.snapDistancePx
+        if (pixels !== undefined && (!Number.isFinite(pixels) || pixels < 0)) throw RangeError('Invalid snap distance')
+        this.alignmentConfig = { ...this.alignmentConfig, ...config }
+    }
     get alignment(): AlignmentConfig { return { ...this.alignmentConfig } }
 
     /** 以光标 / 双指中心为锚点缩放，滚轮与触屏共用。 */
@@ -728,13 +746,30 @@ export class Diagram<N = unknown, L = unknown> {
     }
 
     /** 多节点对齐（left/right/top/bottom/centerX/centerY）。 */
-    alignSelection(mode: AlignMode) {
+    alignSelection(mode: AlignMode): void
+    alignSelection(mode: AlignMode, options: { reference: string }): EditResult
+    alignSelection(mode: AlignMode, options?: { reference: string }) {
+        if (options) return this.commands.run({ type: 'align', mode, ...options })
         this.vm.applyPositions(alignNodes(this.selectedBoxes(), mode))
     }
 
     /** 多节点等间距分布。 */
-    distributeSelection(axis: 'x' | 'y') {
+    distributeSelection(axis: 'x' | 'y'): void
+    distributeSelection(axis: 'x' | 'y', options: Distribution): EditResult
+    distributeSelection(axis: 'x' | 'y', options?: Distribution) {
+        if (options) return this.commands.run({ type: 'distribute', axis, ...options })
         this.vm.applyPositions(distributeNodes(this.selectedBoxes(), axis))
+    }
+
+    matchSelectionSize(mode: SizeMode, options: { reference: string }) {
+        return this.commands.run({ type: 'size', mode, ...options })
+    }
+
+    private edit(command: EditCommand, execute: boolean): EditResult {
+        if (this.gestureActive) return { ok: false, reason: '请先结束拖动', changed: [] }
+        const plan = planEdit(this.vm, command, node => this.components.get(node.component ?? '')?.measure)
+        if (execute && plan.ok) this.transaction(command.type, () => this.vm.updateNodes(plan.changes))
+        return { ok: plan.ok, reason: plan.reason, changed: [...plan.changes.keys()] }
     }
 
     private selectedBoxes(): NodeBox[] {

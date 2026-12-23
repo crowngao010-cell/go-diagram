@@ -74,6 +74,14 @@ export const PAGE_SOURCES = {
     { path: 'src/layout/simple.ts', label: '基础布局', note: 'Grid / Circular / Tree' },
     { path: 'src/layout/Layout.ts', label: '布局导出', note: '布局模块统一出口' }
   ],
+  editing: [
+    { path: 'demo/pages/editing.js', label: '排版示例', note: 'v1.7 · demo/pages/editing.js' },
+    { path: 'src/editing/commands.ts', label: '排版命令', note: 'v1.7 · src/editing/commands.ts' },
+    { path: 'src/editing/snap.ts', label: '吸附计算', note: 'v1.7 · src/editing/snap.ts' },
+    { path: 'src/core/interactions.ts', label: '拖动交互', note: 'v1.7 · src/core/interactions.ts' },
+    { path: 'src/core/alignment.ts', label: '对齐规则', note: 'v1.7 · src/core/alignment.ts' },
+    { path: 'tests/bench-snap.ts', label: '吸附基准', note: 'v1.7 · tests/bench-snap.ts' },
+  ],
   scale: [
     { path: 'demo/pages/scale.js', label: '万节点与测量', note: 'v1.6 · demo/pages/scale.js' },
     { path: 'src/view/spatial.ts', label: '空间索引', note: 'v1.6 · src/view/spatial.ts' },

@@ -8,6 +8,9 @@ export type AlignmentConfig = {
   gridSize: number
   threshold: number
   showGuides: boolean
+  snapToNodes?: boolean
+  snapDistancePx?: number
+  showSpacing?: boolean
 }
 
 export const DEFAULT_ALIGNMENT: AlignmentConfig = {

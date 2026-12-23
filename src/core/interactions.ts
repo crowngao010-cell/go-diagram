@@ -1,3 +1,4 @@
+import { createSnapSession } from '../editing/snap'
 import { Point } from '../model/types'
 import { AnchorDir } from '../view/nodeRenderer'
 import { GuideLine, Marquee, PreviewLink, RenderOverlay } from '../view/DiagramRenderer'
@@ -27,6 +28,11 @@ export type InteractionHost = {
   selectedNodeIds(): string[]
   getNodeBox(id: string): { x: number; y: number; width: number; height: number } | undefined
   allNodeBoxes(): Array<{ id: string; x: number; y: number; width: number; height: number }>
+  snapBoxes?: InteractionHost['allNodeBoxes']
+  indexed?: () => boolean
+  canTranslate?: (delta: Point) => boolean
+  canMove?: (id: string) => boolean
+  cancelTransaction?: () => void
   beginTransaction(): void
   endTransaction(): void
   translateNodes(delta: Point): void
@@ -52,7 +58,7 @@ export type InteractionHost = {
 }
 
 type DragState =
-  | { kind: 'node'; start: Point; last: Point; applied: Point }
+  | { kind: 'node'; start: Point; last: Point; applied: Point; snap?: ReturnType<typeof createSnapSession> }
   | { kind: 'group'; id: string; last: Point }
   | { kind: 'pan'; start: Point; origin: Point; clearOnClick: boolean; moved: boolean }
   | { kind: 'marquee'; start: Point; additive: boolean }
@@ -63,6 +69,7 @@ type InputEvent = {
   clientX: number
   clientY: number
   shiftKey: boolean
+  altKey?: boolean
   ctrlKey?: boolean
   metaKey?: boolean
   target?: Element | null
@@ -133,8 +140,17 @@ export function bindInteractions(host: InteractionHost): () => void {
       if (event.shiftKey || !host.selectedNodeIds().includes(id)) host.selectNode(id, event.shiftKey)
       if (!host.selectedNodeIds().includes(id)) return
       const point = host.point(event)
+      let snap: ReturnType<typeof createSnapSession> | undefined
+      if (alignment().snapToNodes) {
+        const ids = new Set(host.selectedNodeIds())
+        if ([...ids].some(key => host.canMove?.(key) === false)) return
+        const boxes = host.snapBoxes?.() ?? host.allNodeBoxes()
+        const moving = boxes.filter(box => ids.has(box.id))
+        if (!moving.length) return
+        snap = createSnapSession(moving, boxes.filter(box => !ids.has(box.id)), host.indexed?.())
+      }
       host.beginTransaction()
-      drag = { kind: 'node', start: point, last: point, applied: { x: 0, y: 0 } }
+      drag = { kind: 'node', start: point, last: point, applied: { x: 0, y: 0 }, snap }
       svg.style.cursor = 'grabbing'
       return
     }
@@ -173,14 +189,21 @@ export function bindInteractions(host: InteractionHost): () => void {
       const point = host.point(event)
       const cfg = alignment()
       const raw = { x: point.x - drag.start.x, y: point.y - drag.start.y }
-      const target = {
+      const snapped = drag.snap?.(raw, cfg, host.getScale(), !!event.altKey)
+      const target = snapped?.target ?? {
         x: snapValue(raw.x, cfg.gridSize, cfg.enabled),
         y: snapValue(raw.y, cfg.gridSize, cfg.enabled)
       }
-      host.translateNodes({ x: target.x - drag.applied.x, y: target.y - drag.applied.y })
+      const delta = { x: target.x - drag.applied.x, y: target.y - drag.applied.y }
+      if (snapped && host.canTranslate?.(delta) === false) {
+        host.showGuides?.([])
+        return
+      }
+      host.translateNodes(delta)
       drag.applied = target
       drag.last = point
-      if (cfg.showGuides) {
+      if (snapped) host.showGuides?.(snapped.guides)
+      else if (cfg.showGuides) {
         const selected = host.selectedNodeIds()
         const boxes = host.allNodeBoxes()
         const moving = boxes.find(box => selected.includes(box.id))
@@ -254,6 +277,7 @@ export function bindInteractions(host: InteractionHost): () => void {
     clientX: event.clientX ?? 0,
     clientY: event.clientY ?? 0,
     shiftKey: !!event.shiftKey,
+    altKey: !!event.altKey,
     ctrlKey: !!event.ctrlKey,
     metaKey: !!event.metaKey,
     target: event.target ?? null,
@@ -265,6 +289,7 @@ export function bindInteractions(host: InteractionHost): () => void {
     if (pointers.size === 2) {
       if (drag?.kind === 'node' || drag?.kind === 'group') host.endTransaction()
       svg.style.cursor = 'grab'
+      host.showGuides?.([])
       pinch = { distance: Math.max(1, distance()), scale: host.getScale() }
       drag = null
       return
@@ -286,6 +311,14 @@ export function bindInteractions(host: InteractionHost): () => void {
   const onPointerUp = (event: any) => {
     pointers.delete(event.pointerId)
     if (pinch && pointers.size < 2) { pinch = null; drag = null; return }
+    if (event.type === 'pointercancel' && (drag?.kind === 'node' || drag?.kind === 'group')) {
+      if (host.cancelTransaction) host.cancelTransaction()
+      else host.endTransaction()
+      drag = null
+      host.showGuides?.([])
+      svg.style.cursor = 'grab'
+      return
+    }
     onUp(normalize(event))
     // 浏览器随后还会派发 mouseup，保持抑制窗口直到下一个宏任务
     if (typeof window !== 'undefined' && (window as any).setTimeout) {
@@ -304,7 +337,10 @@ export function bindInteractions(host: InteractionHost): () => void {
 
     if (event.key === ' ' && !mod) { spacePressed = true; event.preventDefault(); return }
     if (event.key === 'Escape') {
-      if (drag?.kind === 'node' || drag?.kind === 'group') host.endTransaction()
+      if (drag?.kind === 'node' || drag?.kind === 'group') {
+        if (host.cancelTransaction) host.cancelTransaction()
+        else host.endTransaction()
+      }
       drag = null
       svg.style.cursor = 'grab'
       host.showGuides?.([])
@@ -312,6 +348,7 @@ export function bindInteractions(host: InteractionHost): () => void {
       host.render()
       return
     }
+    if (drag) return
     // 键盘导航：方向键移动选中节点，Shift 加速；Home 聚焦选中项
     const arrows: Record<string, Point> = {
       arrowleft: { x: -1, y: 0 }, arrowright: { x: 1, y: 0 },
