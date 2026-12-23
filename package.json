@@ -3,6 +3,25 @@
     "version": "2.0.0-rc.1",
     "type": "module",
     "license": "MIT",
+    "homepage": "https://github.com/crowngao010-cell/go-diagram#readme",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/crowngao010-cell/go-diagram.git"
+    },
+    "bugs": {
+        "url": "https://github.com/crowngao010-cell/go-diagram/issues"
+    },
+    "keywords": [
+        "diagram",
+        "flowchart",
+        "topology",
+        "typescript",
+        "mvvm",
+        "svg",
+        "graph-editor",
+        "workflow",
+        "visualization"
+    ],
     "description": "基于 TypeScript、MVVM 与 SVG 的可扩展交互式图编辑器",
     "types": "./dist/index.d.ts",
     "main": "./dist/index.cjs",

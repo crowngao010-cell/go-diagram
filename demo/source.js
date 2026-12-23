@@ -38,6 +38,8 @@ const withLang = file => ({ ...file, lang: langOf(file.path) })
 export const PAGE_SOURCES = {
   hub: [
     { path: 'demo/source.js', label: '源码查看器', note: '按页列出源码、Vite ?raw 读取、行号与语法高亮' },
+    { path: 'demo/home.js', label: '首页交互', note: '示例预览和搜索' },
+    { path: 'demo/home.css', label: '首页样式', note: '响应式布局和配色' },
     { path: 'src/index.ts', label: '库入口', note: 'TypeScript API 与类型统一出口（TS 一侧的代表文件）' },
     { path: 'demo/presets.js', label: '预置节点库', note: '7 种可拖放预置节点模板' },
     { path: 'scripts/smoke-pages.mjs', label: '冒烟检查', note: 'Chrome CDP 逐页端到端校验' },
