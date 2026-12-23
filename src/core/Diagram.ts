@@ -1,3 +1,11 @@
+import { releaseAll } from '../runtime/release'
+import type { ContainerLayout } from '../model/container'
+import { resolveConnection } from '../model/connections'
+import { linkRoute } from '../view/linkRenderer'
+import { nodeCenter } from '../view/geometry'
+import { simplifyPath } from '../route/smart'
+import { planEdit, EditCommand, EditResult, SizeMode, Distribution } from '../editing/commands'
+import { bounds } from '../view/scene'
 import { ComponentLayer, NodeComponent } from '../view/components'
 import { createProjection } from '../runtime/views'
 import { DiagramContext, DiagramPlugin, RenderScheduler } from '../runtime/context'
@@ -51,6 +59,8 @@ export class Diagram<N = unknown, L = unknown> {
     readonly on = this.context.on.bind(this.context)
     readonly once = this.context.once.bind(this.context)
     readonly commands = {
+        check: (command: EditCommand) => this.edit(command, false),
+        run: (command: EditCommand) => this.edit(command, true),
         register: this.context.register.bind(this.context),
         execute: (name: string) => this.transaction(name, () => this.context.execute(name))
     }
@@ -96,6 +106,30 @@ export class Diagram<N = unknown, L = unknown> {
     link(id: string) { return this.store.link(id) }
     group<G = unknown>(id: string) { return this.store.group<G>(id) }
 
+    /** 乐观并发控制。只比较本次提交涉及的业务字段。 */
+    commitFields(id: string, fields: Partial<N>, baseVersion: number, source = 'external') {
+        if (this.vm.inTransaction) throw Error('Commit external fields outside a transaction')
+        if (!this.vm.getNode(id)) throw Error('Unknown node: ' + id)
+        if (!Number.isSafeInteger(baseVersion) || baseVersion < 0 || baseVersion > this.store.revision.value) {
+            throw RangeError('Invalid base version')
+        }
+        const conflicts = Object.keys(fields).filter(key =>
+            this.store.fieldVersion('node', id, key) > baseVersion)
+        if (conflicts.length) this.context.emit('fields:conflict', { id, source, conflicts })
+        else if (this.vm.allowed('editable', id)) {
+            this.updateFields('node', id, fields, { source, history: false })
+            return { ok: true, conflicts }
+        }
+        return { ok: false, conflicts }
+    }
+
+    /** 排除来自当前宿主的回声，返回取消订阅函数。 */
+    observeChanges(source: string, listener: (event: import('../runtime/changes').ChangeSet) => void) {
+        return this.on('changeset:committed', event => {
+            if (event.source !== source) listener(event)
+        })
+    }
+
     updateFields<K extends 'node' | 'link' | 'group'>(
         kind: K, id: string,
         fields: Partial<K extends 'node' ? N : K extends 'link' ? L : Record<string, unknown>>,
@@ -134,7 +168,11 @@ export class Diagram<N = unknown, L = unknown> {
     unlockNode(id: string) { this.updateNode(id, { locked: false }) }
     hideNode(id: string) { this.updateNode(id, { hidden: true }) }
     showNode(id: string) { this.updateNode(id, { hidden: false }) }
-    use(plugin: DiagramPlugin) { this.context.install(this, plugin); return this }
+    use(plugin: DiagramPlugin) {
+        if (this.destroyed) throw Error('Diagram destroyed')
+        this.context.install(this, plugin)
+        return this
+    }
     unuse(name: string) { this.context.uninstall(name) }
     invalidate() {
         this.renderer?.invalidateScene()
@@ -171,8 +209,11 @@ export class Diagram<N = unknown, L = unknown> {
             throw error
         }
     }
-    batch<T>(fn: () => T, options: { history?: boolean } = {}) {
-        return batch(() => this.transaction('batch', fn, options.history !== false))
+    batch<T>(fn: () => T, options: { history?: boolean; source?: string } = {}) {
+        const previous = this.source
+        this.source = options.source ?? previous
+        try { return batch(() => this.transaction('batch', fn, options.history !== false)) }
+        finally { this.source = previous }
     }
     applyPatch(patch: GraphPatch<N,L>, options: { source?: string; history?: boolean } = {}) {
         const old = this.source
@@ -283,6 +324,20 @@ export class Diagram<N = unknown, L = unknown> {
         if (this.mounted) this.unmount()
         const host = typeof container === 'string' ? document.querySelector<HTMLElement>(container) : container
         if (!host) throw new Error('Diagram container was not found')
+        try {
+            return this.attach(host)
+        } catch (error) {
+            if (this.mounted) this.unmount()
+            else {
+                this.context.componentLayer?.destroy()
+                this.context.componentLayer = undefined
+                this.svg?.remove()
+            }
+            throw error
+        }
+    }
+
+    private attach(host: HTMLElement) {
         this.host = host
         if (getComputedStyle(host).position === 'static') host.style.position = 'relative'
         host.innerHTML = ''
@@ -332,7 +387,7 @@ export class Diagram<N = unknown, L = unknown> {
 
         this.disposers.push(this.vm.on('changed', () => {
             this.renderer.cancelTransitions()
-            if (this.options && !this.gestureActive && !this.transitionBudget) this.invalidate()
+            if (this.options && !this.gestureActive && !this.transitionBudget) this.scheduler.schedule()
             else this.render()
         }))
         this.disposers.push(this.vm.on('selectionChanged', () => this.render()))
@@ -375,15 +430,22 @@ export class Diagram<N = unknown, L = unknown> {
                 id: node.id, x: node.x, y: node.y,
                 width: node.width ?? 140, height: node.height ?? 60
             })),
-            beginTransaction: () => { this.gestureActive = true; this.vm.beginTransaction() },
-            endTransaction: () => { this.gestureActive = false; this.vm.endTransaction() },
+            snapBoxes: () => this.vm.getVisibleGraph().nodes.map(node => ({ id: node.id, ...bounds(node) })),
+            indexed: () => this.context.spatialIndex,
+            canTranslate: delta => this.vm.canTranslateSelection(delta),
+            canMove: id => this.vm.allowed('movable', id),
+            cancelTransaction: () => { this.gestureActive = false; this.vm.cancelGesture() },
+            beginTransaction: () => { this.gestureActive = true; this.vm.beginGesture() },
+            endTransaction: () => { this.gestureActive = false; this.vm.finishGesture() },
             translateNodes: delta => this.vm.translateNodes(delta),
             translateGroup: (id, delta) => this.vm.translateGroup(id, delta),
             removeSelected: () => this.vm.removeSelected(),
             copySelected: () => { this.clipboard = this.vm.copySelection() },
             cutSelected: () => { this.clipboard = this.vm.cutSelection() },
             paste: () => this.vm.paste(this.clipboard),
-            canLink: (from, to) => this.vm.canConnect({ id: '', from, to }),
+            canLink: (from, to) => this.autoPorts
+                ? !!this.resolveLink({ id: '', from, to })
+                : this.vm.canConnect({ id: '', from, to }),
             addLink: (from, to) => this.addLink({ id: `go-link-${++this.linkSeq}`, from, to, arrow: 'end' }),
             nodeAt: (clientX, clientY) => {
                 const element = document.elementFromPoint(clientX, clientY) as Element | null
@@ -445,27 +507,53 @@ export class Diagram<N = unknown, L = unknown> {
     destroy() {
         if (this.destroyed) return
         this.destroyed = true
-        this.unmount()
-        this.lifetime.forEach(stop => stop())
-        this.context.emit('destroyed', this)
-        this.context.destroy()
-        this.vm.clearListeners()
-        this.viewListeners.clear()
-        this.actionListeners.clear()
+        releaseAll([
+            () => this.unmount(),
+            ...this.lifetime.splice(0),
+            () => this.context.emit('destroyed', this),
+            () => this.context.destroy(),
+            () => this.vm.clearListeners(),
+            () => this.viewListeners.clear(),
+            () => this.actionListeners.clear()
+        ])
+    }
+
+    private animationTimers = new Set<number>()
+
+    private afterAnimation(fn: () => void, duration: number) {
+        let fired = false
+        let timer: number | undefined
+        timer = window.setTimeout(() => {
+            fired = true
+            if (timer !== undefined) this.animationTimers.delete(timer)
+            fn()
+        }, duration)
+        if (!fired) this.animationTimers.add(timer)
     }
 
     unmount() {
+        for (const timer of this.animationTimers) window.clearTimeout(timer)
+        this.animationTimers.clear()
+        this.entering.clear()
+        this.exiting.clear()
         if (!this.mounted) return
         this.mounted = false
-        this.scheduler.cancel()
-        this.renderer.cancelTransitions()
-        this.disposers.forEach(dispose => dispose())
-        this.disposers = []
-        this.context.componentLayer?.destroy()
+        if (this.gestureActive) {
+            this.gestureActive = false
+            this.vm.cancelGesture()
+            this.guides = []
+        }
+        const layer = this.context.componentLayer
         this.context.componentLayer = undefined
-        this.menu.destroy()
-        this.svg.remove()
-        this.context.emit('unmounted', this)
+        releaseAll([
+            () => this.scheduler.cancel(),
+            () => this.renderer.cancelTransitions(),
+            ...this.disposers.splice(0),
+            () => layer?.destroy(),
+            () => this.menu?.destroy(),
+            () => this.svg.remove(),
+            () => this.context.emit('unmounted', this)
+        ])
     }
 
     private render(overlay?: RenderOverlay, preserveTransition = false) {
@@ -539,7 +627,50 @@ export class Diagram<N = unknown, L = unknown> {
     toJSON() { return this.vm.toJSON() }
     addNode(node: NodeData) { this.vm.addNode(node) }
     updateNode(id: string, changes: Partial<NodeData>) { this.vm.updateNode(id, changes) }
-    addLink(link: LinkData) { this.vm.addLink(link) }
+    get autoPorts() { return this.options?.autoPorts ?? false }
+
+    resolveLink(link: LinkData<L>) {
+        if (!this.vm.allowed('linkable', link.from) || !this.vm.allowed('linkable', link.to)) return undefined
+        return resolveConnection(this.data, link, this.vm.validator)
+    }
+
+    connect(link: LinkData<L>) {
+        const resolved = this.resolveLink(link)
+        if (!resolved) throw Error('No compatible ports or connection denied')
+        this.vm.addLink(resolved)
+        return resolved
+    }
+
+    addLink(link: LinkData) {
+        if (this.autoPorts) this.connect(link as LinkData<L>)
+        else this.vm.addLink(link)
+    }
+
+    getLinkRoute(id: string) {
+        const link = this.vm.getLink(id)
+        if (!link) throw Error('Unknown link: ' + id)
+        const from = this.vm.getNode(link.from)!
+        const to = this.vm.getNode(link.to)!
+        const obstacles = this.vm.getVisibleGraph().nodes.map(bounds)
+        return structuredClone(linkRoute({ ...link, route: link.route ?? this.currentRoute },
+            from, to, nodeCenter(from), nodeCenter(to), obstacles))
+    }
+
+    editLinkPath(id: string, action: 'freeze' | 'reset' | 'simplify') {
+        const link = this.vm.getLink(id)
+        if (!link) throw Error('Unknown link: ' + id)
+        if (!this.vm.allowed('editable', id) || !this.vm.allowed('relinkable', id)) return false
+        let points: Point[] = []
+        if (action !== 'reset') {
+            if (action === 'simplify' && !link.points?.length) return false
+            const route = this.getLinkRoute(id)
+            if (route.kind === 'cubic' || route.fallback) return false
+            points = simplifyPath(route.points).slice(1, -1)
+        }
+        if (JSON.stringify(points) === JSON.stringify(link.points ?? [])) return false
+        this.vm.updateLink(id, { points })
+        return true
+    }
     removeNode(id: string) { this.vm.removeNode(id) }
     removeLink(id: string) { this.vm.removeLink(id) }
 
@@ -554,7 +685,7 @@ export class Diagram<N = unknown, L = unknown> {
         this.entering.set(node.id, animation)
         this.render(undefined, true)
         const duration = (node.animationSpeed ?? def.duration) * 1000
-        window.setTimeout(() => {
+        this.afterAnimation(() => {
             this.entering.delete(node.id)
             if (!this.destroyed) this.render(undefined, true)
         }, duration + 30)
@@ -573,7 +704,7 @@ export class Diagram<N = unknown, L = unknown> {
         this.exiting.set(id, name)
         this.render(undefined, true)
         const duration = (node.animationSpeed ?? def.duration) * 1000
-        window.setTimeout(() => {
+        this.afterAnimation(() => {
             this.exiting.delete(id)
             if (!this.destroyed) this.vm.removeNode(id)
         }, duration)
@@ -647,6 +778,7 @@ export class Diagram<N = unknown, L = unknown> {
     setRoute(name: string) {
         if (!routers.get(name)) throw new Error('Unknown route: ' + name)
         this.context.route = name
+        this.renderer?.invalidateScene()
         this.render()
     }
 
@@ -669,7 +801,11 @@ export class Diagram<N = unknown, L = unknown> {
     }
 
     /** 配置网格吸附与参考线。 */
-    setAlignment(config: Partial<AlignmentConfig>) { this.alignmentConfig = { ...this.alignmentConfig, ...config } }
+    setAlignment(config: Partial<AlignmentConfig>) {
+        const pixels = config.snapDistancePx
+        if (pixels !== undefined && (!Number.isFinite(pixels) || pixels < 0)) throw RangeError('Invalid snap distance')
+        this.alignmentConfig = { ...this.alignmentConfig, ...config }
+    }
     get alignment(): AlignmentConfig { return { ...this.alignmentConfig } }
 
     /** 以光标 / 双指中心为锚点缩放，滚轮与触屏共用。 */
@@ -700,7 +836,9 @@ export class Diagram<N = unknown, L = unknown> {
 
     /** 当前全部节点的世界坐标包围盒（overview / 自动布局使用）。 */
     worldBounds(): Bounds {
-        const nodes = this.data.nodes
+        const frames = (this.data.groups ?? []).flatMap(g => g.container && g.bounds
+            ? [{ ...g.bounds, y: g.bounds.y - 32, height: g.bounds.height + 32 }] : [])
+        const nodes = [...this.data.nodes, ...frames]
         if (!nodes.length) return { x: 0, y: 0, width: 1, height: 1 }
         const minX = Math.min(...nodes.map(node => node.x))
         const minY = Math.min(...nodes.map(node => node.y))
@@ -728,13 +866,30 @@ export class Diagram<N = unknown, L = unknown> {
     }
 
     /** 多节点对齐（left/right/top/bottom/centerX/centerY）。 */
-    alignSelection(mode: AlignMode) {
+    alignSelection(mode: AlignMode): void
+    alignSelection(mode: AlignMode, options: { reference: string }): EditResult
+    alignSelection(mode: AlignMode, options?: { reference: string }) {
+        if (options) return this.commands.run({ type: 'align', mode, ...options })
         this.vm.applyPositions(alignNodes(this.selectedBoxes(), mode))
     }
 
     /** 多节点等间距分布。 */
-    distributeSelection(axis: 'x' | 'y') {
+    distributeSelection(axis: 'x' | 'y'): void
+    distributeSelection(axis: 'x' | 'y', options: Distribution): EditResult
+    distributeSelection(axis: 'x' | 'y', options?: Distribution) {
+        if (options) return this.commands.run({ type: 'distribute', axis, ...options })
         this.vm.applyPositions(distributeNodes(this.selectedBoxes(), axis))
+    }
+
+    matchSelectionSize(mode: SizeMode, options: { reference: string }) {
+        return this.commands.run({ type: 'size', mode, ...options })
+    }
+
+    private edit(command: EditCommand, execute: boolean): EditResult {
+        if (this.gestureActive) return { ok: false, reason: '请先结束拖动', changed: [] }
+        const plan = planEdit(this.vm, command, node => this.components.get(node.component ?? '')?.measure)
+        if (execute && plan.ok) this.transaction(command.type, () => this.vm.updateNodes(plan.changes))
+        return { ok: plan.ok, reason: plan.reason, changed: [...plan.changes.keys()] }
     }
 
     private selectedBoxes(): NodeBox[] {
@@ -765,6 +920,18 @@ export class Diagram<N = unknown, L = unknown> {
     get groups(): GroupData[] { return this.vm.groups }
 
     getGroupBounds(id: string): Bounds | undefined { return this.vm.getGroupBounds(id) }
+
+    setContainerLayout(id: string, layout: ContainerLayout) {
+        const group = this.vm.getGroup(id)
+        if (!group) throw Error('Unknown group: ' + id)
+        if (!this.vm.allowed('editable', id) || !this.vm.allowed('groupable', id)) return false
+        this.transaction('container.layout', () => this.vm.updateGroup(id, { container: layout }))
+        return true
+    }
+
+    reorderContainer(id: string, order: string[]) {
+        return this.transaction('container.order', () => this.vm.reorderContainer(id, order))
+    }
 
     addGroup(group: GroupData): GroupData { return this.vm.addGroup(group) }
     removeGroup(id: string) { this.vm.removeGroup(id) }

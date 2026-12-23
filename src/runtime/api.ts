@@ -9,6 +9,7 @@ export interface DiagramOptions<N = unknown, L = unknown> {
   data?: DiagramData<N,L>
   theme?: string
   grid?: GridConfig | boolean
+  autoPorts?: boolean
   permissions?: Permissions
   history?: { enabled?: boolean; limit?: number }
   viewport?: { overscan?: number; spatialIndex?: boolean; zoom?: number; minZoom?: number; maxZoom?: number; autoFit?: boolean }

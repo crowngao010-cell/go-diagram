@@ -1,3 +1,4 @@
+import { releaseAll } from './release'
 import type { Diagram } from '../core/Diagram'
 import { themes } from '../theme/Theme'
 import { routers } from '../route/Route'
@@ -8,6 +9,7 @@ import type { NodeData, LinkData, DiagramData } from '../model/types'
 import type { ViewState } from '../core/persistence'
 
 export type RuntimeEvents = {
+  'fields:conflict': { id: string; source: string; conflicts: string[] }
   'changeset:committed': import('./changes').ChangeSet
   'history:conflict': string[]
   mounted: Diagram<any, any>
@@ -86,9 +88,11 @@ export class DiagramContext extends EventBus<RuntimeEvents> {
   }
 
   destroy() {
-    for (const name of [...this.plugins.keys()].reverse()) this.uninstall(name)
-    this.actions.clear()
-    this.clearListeners()
+    releaseAll([
+      ...[...this.plugins.keys()].reverse().map(name => () => this.uninstall(name)),
+      () => this.actions.clear(),
+      () => this.clearListeners()
+    ])
   }
 
   // 旧版绘制函数同步读取注册表。在每次绘制（含动画帧）结束时恢复调用方环境。

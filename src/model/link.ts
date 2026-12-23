@@ -35,10 +35,10 @@ export type LinkData<T = unknown> = {
   dashed?: boolean
   /** 线型名（实线 / 虚线 / 双实线 / 双虚线等），支持 lineStyles 注册的自定义名 */
   lineType?: string
-  /** 连线路由名（straight / orthogonal / bezier / avoid 或 routers 注册的自定义名） */
+  /** 连线路由名（straight / orthogonal / bezier / avoid / smart 或 routers 注册的自定义名） */
   route?: string
   /** 路由参数：折线优先方向、绕行间距、曲线曲率 */
-  routeOptions?: { prefer?: 'hv' | 'vh'; clearance?: number; curvature?: number }
+  routeOptions?: import('../route/types').RouteInput['options']
   arrow?: 'none' | 'end' | 'start' | 'both'
   label?: string | LinkLabel
   animation?: AnimationName

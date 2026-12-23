@@ -38,6 +38,8 @@ const withLang = file => ({ ...file, lang: langOf(file.path) })
 export const PAGE_SOURCES = {
   hub: [
     { path: 'demo/source.js', label: '源码查看器', note: '按页列出源码、Vite ?raw 读取、行号与语法高亮' },
+    { path: 'demo/home.js', label: '首页交互', note: '示例预览和搜索' },
+    { path: 'demo/home.css', label: '首页样式', note: '响应式布局和配色' },
     { path: 'src/index.ts', label: '库入口', note: 'TypeScript API 与类型统一出口（TS 一侧的代表文件）' },
     { path: 'demo/presets.js', label: '预置节点库', note: '7 种可拖放预置节点模板' },
     { path: 'scripts/smoke-pages.mjs', label: '冒烟检查', note: 'Chrome CDP 逐页端到端校验' },
@@ -73,6 +75,38 @@ export const PAGE_SOURCES = {
     { path: 'src/layout/registry.ts', label: '布局注册表', note: '6 种内置布局与自定义布局注册' },
     { path: 'src/layout/simple.ts', label: '基础布局', note: 'Grid / Circular / Tree' },
     { path: 'src/layout/Layout.ts', label: '布局导出', note: '布局模块统一出口' }
+  ],
+  production: [
+    { path: 'demo/pages/production.js', label: '生产场景', note: '监控与编排' },
+    { path: 'src/core.ts', label: '模型入口', note: '无 DOM 模型' },
+    { path: 'src/core/persistence.ts', label: '预检', note: '迁移前校验' },
+    { path: 'src/core/Diagram.ts', label: '字段提交', note: '变更订阅与冲突' },
+    { path: 'src/model/container.ts', label: '容器缓存', note: '排版复用' },
+    { path: 'tests/maturity.test.ts', label: '回归测试', note: 'v2.0' }
+  ],
+  containers: [
+    { path: 'demo/pages/containers.js', label: '容器演示', note: '排版与交互' },
+    { path: 'src/model/container.ts', label: '容器布局', note: '测量与排列' },
+    { path: 'src/model/group.ts', label: '组合', note: '成员与边界' },
+    { path: 'src/model/visible.ts', label: '可见图', note: '折叠与映射' },
+    { path: 'src/core/DiagramViewModel.ts', label: '视图模型', note: '成员约束' },
+    { path: 'tests/containers.test.ts', label: '测试', note: '布局回归' }
+  ],
+  routing: [
+    { path: 'demo/pages/routing.js', label: '路由演示', note: 'v1.8 · demo/pages/routing.js' },
+    { path: 'src/route/smart.ts', label: '智能路由', note: 'v1.8 · src/route/smart.ts' },
+    { path: 'src/model/connections.ts', label: '端口匹配', note: 'v1.8 · src/model/connections.ts' },
+    { path: 'src/model/ports.ts', label: '连接校验', note: 'v1.8 · src/model/ports.ts' },
+    { path: 'src/view/linkRenderer.ts', label: '连线渲染', note: 'v1.8 · src/view/linkRenderer.ts' },
+    { path: 'src/core/editing.ts', label: '折点编辑', note: 'v1.8 · src/core/editing.ts' },
+  ],
+  editing: [
+    { path: 'demo/pages/editing.js', label: '排版示例', note: 'v1.7 · demo/pages/editing.js' },
+    { path: 'src/editing/commands.ts', label: '排版命令', note: 'v1.7 · src/editing/commands.ts' },
+    { path: 'src/editing/snap.ts', label: '吸附计算', note: 'v1.7 · src/editing/snap.ts' },
+    { path: 'src/core/interactions.ts', label: '拖动交互', note: 'v1.7 · src/core/interactions.ts' },
+    { path: 'src/core/alignment.ts', label: '对齐规则', note: 'v1.7 · src/core/alignment.ts' },
+    { path: 'tests/bench-snap.ts', label: '吸附基准', note: 'v1.7 · tests/bench-snap.ts' },
   ],
   scale: [
     { path: 'demo/pages/scale.js', label: '万节点与测量', note: 'v1.6 · demo/pages/scale.js' },

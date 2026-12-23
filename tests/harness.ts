@@ -85,7 +85,12 @@ export class El {
   getAttribute(k: string): string | null { return this.attrs[k] ?? null }
   removeAttribute(k: string) { delete this.attrs[k] }
   hasAttribute(k: string) { return this.attrs[k] !== undefined }
-  appendChild<T extends El>(c: T): T { c.parent = this; this.children.push(c); return c }
+  appendChild<T extends El>(c: T): T {
+    c.parent?.removeChild(c)
+    c.parent = this
+    this.children.push(c)
+    return c
+  }
   removeChild<T extends El>(c: T): T {
     const i = this.children.indexOf(c)
     if (i >= 0) this.children.splice(i, 1)

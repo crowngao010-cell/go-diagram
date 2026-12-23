@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>精准排版 · go-diagram</title>
+  <link rel="stylesheet" href="/demo/demo.css">
+  <style>
+    body { display:block; overflow:auto }
+    main { max-width:1320px; margin:auto; padding:22px }
+    nav, section, footer, .row { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+    nav a { color:var(--accent); margin-right:auto }
+    article { display:grid; grid-template-columns:155px minmax(0,1fr) 218px; gap:12px; margin:12px 0 }
+    aside, section, #stage, footer { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:14px }
+    aside { display:flex; flex-direction:column; gap:14px }
+    aside label { display:flex; align-items:center; gap:6px; justify-content:space-between }
+    input[type=number] { width:64px; padding:6px }
+    #stage { padding:0; overflow:hidden; min-height:480px }
+    h1 { font-size:23px }
+    button:disabled { opacity:.46; cursor:not-allowed }
+    small, p { color:var(--muted); line-height:1.7 }
+    output { color:#0369a1 }
+    footer { justify-content:space-between }
+    @media(max-width:860px) { article { grid-template-columns:1fr } aside { flex-direction:row; flex-wrap:wrap } }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="/">← 演示站</a><a href="/docs/v1.7.md">API 指南</a><button id="viewSource">查看源码</button></nav>
+  <h1>精准排版</h1>
+  <p>Shift 点击增减选区。拖动卡片靠近下方参照，按住 Alt 临时关闭吸附，Esc 取消拖动。按 T 顶对齐，W 等宽，G 按指定水平间距排列。</p>
+  <section>
+    <button id="undo">撤销</button><button id="redo">重做</button>
+    <strong>对齐</strong><div id="align" class="row"></div>
+    <strong>尺寸</strong><div id="size" class="row"></div>
+    <button id="reset" class="primary">重置</button>
+  </section>
+  <article>
+    <aside>
+      <strong>示例节点</strong>
+      <button id="select">选中前三项</button>
+      <div id="members"></div>
+      <button id="lock">锁定 / 解锁基准</button>
+      <button id="equal">等距示例</button>
+      <small>等距示例中，向左拖动第三张卡片，直到出现两个相同的间距标注。</small>
+    </aside>
+    <div id="stage"></div>
+    <aside>
+      <strong>排版设置</strong>
+      <label>基准<select id="reference"></select></label>
+      <label>间距<input id="gap" type="number" min="0" value="32"></label>
+      <div id="distribute" class="row"></div>
+      <strong>拖动设置</strong>
+      <label>对象吸附<input id="snap" type="checkbox" checked></label>
+      <label>吸附距离 px<input id="distance" type="number" min="0" value="6"></label>
+      <label>网格吸附<input id="grid" type="checkbox"></label>
+      <label>辅助线<input id="guides" type="checkbox" checked></label>
+      <label>间距标注<input id="spacing" type="checkbox" checked></label>
+      <label>只读<input id="readonly" type="checkbox"></label>
+      <div id="zoom" class="row"></div>
+    </aside>
+  </article>
+  <footer><span id="stats"></span><output id="result" aria-live="polite"></output></footer>
+</main>
+<script type="module" src="/demo/pages/editing.js"></script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import type { DiagramContext } from '../runtime/context'
+import { routers } from '../route/Route'
 import { prepareScene, bounds } from './scene'
 import { overlaps } from './spatial'
 import { layoutFrame } from '../model/visible'
@@ -19,7 +20,7 @@ import { applyGridTo, GridConfig, ResolvedGrid, resolveGrid } from './grid'
 export type Marquee = { start: Point; current: Point }
 export type PreviewLink = { from: Point; to: Point }
 /** 对齐参考线：axis=x 表示竖线（数值为 x 坐标） */
-export type GuideLine = { axis: 'x' | 'y'; value: number }
+export type GuideLine = { axis: 'x' | 'y'; value: number; mid?: number; distance?: number }
 export type RenderOverlay = {
   marquee?: Marquee
   previewLink?: PreviewLink
@@ -84,6 +85,8 @@ function viewportBounds(offset: Point, scale: number, svg: SVGSVGElement, buffer
 export class DiagramRenderer {
     private scene?: ReturnType<typeof prepareScene>
     private sceneVersion = -1
+    private geometryVersion = -1
+    private obstacleVersion = 0
     private definition = ''
 
     invalidateScene() { this.scene = undefined }
@@ -199,10 +202,21 @@ export class DiagramRenderer {
         const viewport = culling ? viewportBounds(offset, scale, this.svg, this.context?.overscan) : undefined
         const stable = !!this.context && !this.motion && !this.vm.inTransaction
         const indexed = stable && this.context?.spatialIndex !== false && data.nodes.length >= 256
-        const reused = stable && this.sceneVersion === this.vm.renderVersion && !!this.scene
+        // 仅原始节点引用可复用几何，派生视图及图层副本仍按数据版本刷新。
+        const byGeometry = !this.context?.project && this.scene?.data === data
+        if (stable && byGeometry && this.scene && this.vm.movedNodes &&
+            this.geometryVersion === this.vm.geometryVersion - 1 &&
+            this.scene.move(this.vm.movedNodes)) {
+            this.geometryVersion = this.vm.geometryVersion
+            this.obstacleVersion++
+        }
+        const reused = stable && !!this.scene && (this.sceneVersion === this.vm.renderVersion ||
+            (byGeometry && this.geometryVersion === this.vm.geometryVersion))
         if (!reused) {
             const projected = this.context?.project?.(data) ?? data
-            this.scene = prepareScene(projected)
+            this.obstacleVersion++
+            this.scene = prepareScene(projected, routers.default)
+            this.geometryVersion = stable ? this.vm.geometryVersion : -1
             this.sceneVersion = stable ? this.vm.renderVersion : -1
         }
         const scene = this.scene!
@@ -293,7 +307,7 @@ export class DiagramRenderer {
         for (const id of this.visuals.keys()) if (!seen.has(id)) this.visuals.delete(id)
         const placedLabels: Rect[] = []
         for (const draw of drawLabels) draw(placedLabels)
-        this.renderOverlay(root, overlay)
+        this.renderOverlay(root, scale, overlay)
         this.svg.appendChild(root)
         this.stats.defsRebuilt = true
     }
@@ -357,7 +371,8 @@ export class DiagramRenderer {
                 link, from: from.x, fromY: from.y, fromW: from.width, fromH: from.height, fromShape: from.shape, ports: [from.ports, to.ports, from.angle, to.angle],
                 to: to.x, toY: to.y, toW: to.width, toH: to.height, toShape: to.shape,
                 selected: this.vm.selectedLinks.has(link.id), theme: ctx.theme,
-                crossings: ctx.crossings.get(link.id), obstacles: link.route === 'avoid' ? ctx.obstacles : ctx.obstacles.length
+                crossings: ctx.crossings.get(link.id), route: link.route ?? routers.default,
+                obstacles: ['avoid', 'smart'].includes(link.route ?? routers.default) ? this.obstacleVersion : ctx.obstacles.length
             })
             const cached = this.linkVisuals.get(link.id)
             let visual: LinkVisual
@@ -432,7 +447,7 @@ export class DiagramRenderer {
 
         // 覆盖层：框选 / 预览线 / 对齐参考线 / 焦点环
         layers.overlay.replaceChildren()
-        this.renderOverlay(layers.overlay, overlay)
+        this.renderOverlay(layers.overlay, scale, overlay)
     }
 
     /** 保持图层子元素顺序与集合一致；仅在顺序变化时调用 replaceChildren。 */
@@ -511,7 +526,7 @@ export class DiagramRenderer {
         return defs
     }
 
-    private renderOverlay(root: SVGGElement, overlay?: RenderOverlay) {
+    private renderOverlay(root: SVGGElement, scale: number, overlay?: RenderOverlay) {
         if (!overlay) return
         const theme = getTheme()
         if (overlay.marquee) {
@@ -536,6 +551,26 @@ export class DiagramRenderer {
             }))
         }
         for (const guide of overlay.guides ?? []) {
+            if (guide.distance !== undefined && guide.mid !== undefined) {
+                const horizontal = guide.axis === 'x'
+                const end = guide.value + guide.distance
+                const center = (guide.value + end) / 2
+                const mid = guide.mid
+                root.appendChild(svgElement('line', {
+                    x1: String(horizontal ? guide.value : mid), y1: String(horizontal ? mid : guide.value),
+                    x2: String(horizontal ? end : mid), y2: String(horizontal ? mid : end),
+                    stroke: theme.overlay.guideStroke, 'stroke-width': String(1 / scale), 'pointer-events': 'none'
+                }))
+                const label = svgElement('text', {
+                    x: String(horizontal ? center : mid + 5 / scale),
+                    y: String(horizontal ? mid - 5 / scale : center),
+                    'text-anchor': horizontal ? 'middle' : 'start', 'font-size': String(12 / scale),
+                    fill: theme.overlay.guideStroke, 'pointer-events': 'none', 'data-spacing': guide.axis
+                })
+                label.textContent = String(Number(guide.distance.toFixed(2)))
+                root.appendChild(label)
+                continue
+            }
             const line = guide.axis === 'x'
               ? { x1: String(guide.value), y1: '-100000', x2: String(guide.value), y2: '100000' }
               : { x1: '-100000', y1: String(guide.value), x2: '100000', y2: String(guide.value) }

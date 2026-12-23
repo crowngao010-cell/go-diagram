@@ -1,56 +1,166 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>go-diagram 演示站</title>
   <link rel="icon" type="image/svg+xml" href="/go-diagram.svg">
   <link rel="stylesheet" href="/demo/demo.css">
+  <link rel="stylesheet" href="/demo/home.css">
 </head>
+
 <body>
-  <div class="topbar">
-    <span class="brand">go-diagram <small>演示站 · 按功能分类</small></span>
-    <span class="spacer"></span>
-    <button id="viewSource" title="查看演示站与相关模块的源码">查看源码</button>
-    <span class="nav"><a href="/docs/index.html">插件文档</a><a href="/docs/playground.html">插件演练场</a></span>
-    <label>主题 <select id="themeSelect">
-      <option value="light">浅色</option><option value="dark">深色</option>
-      <option value="high-contrast">高对比度</option><option value="ocean">海洋</option>
-    </select></label>
-  </div>
-  <div class="hub">
-    <h1>go-diagram · SVG 图编辑器演示站</h1>
-    <p class="lead">按版本体验新功能，或按基础功能查找示例。点击「查看源码」可浏览示例代码与相关实现。</p>
+  <header id="top">
+    <nav class="wrap">
+      <a class="wordmark" href="/"><img src="/go-diagram.svg" alt="" width="34" height="34">go-diagram</a>
+      <a class="current" href="/">示例库</a>
+      <a href="/docs/index.html">插件文档</a>
+      <a href="/docs/playground.html">插件演练场</a>
+      <select id="themeSelect" aria-label="主题">
+        <option value="light">浅色</option>
+        <option value="dark">深色</option>
+        <option value="high-contrast">高对比度</option>
+        <option value="ocean">海洋</option>
+      </select>
+      <button id="viewSource"><span aria-hidden="true">&lt;/&gt;</span> 查看源码</button>
+    </nav>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>图编辑器示例库</h1>
+        <p>从节点与连线到实时拓扑，探索 go-diagram 的交互能力。</p>
+      </div>
+      <label class="search">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <circle cx="10" cy="10" r="7" />
+          <path d="M15 15l6 6" />
+        </svg>
+        <input type="search" id="filter" placeholder="搜索示例、版本或关键词" aria-label="搜索示例">
+      </label>
+    </div>
+    <div id="empty" hidden>没有匹配的示例。<button id="reset">清空搜索</button></div>
     <section class="demo-section" aria-labelledby="versions">
-      <h2 id="versions">版本专题</h2>
+      <div class="heading">
+        <h2 id="versions">版本专题</h2>
+        <output>8</output>
+        <a href="#basics">基础功能 ↓</a>
+      </div>
       <div class="cards">
-        <a class="card" href="/pages/scale.html"><span class="tag">v1.6</span><h3>万节点与组件测量</h3><p>对比平移耗时、调整视口缓冲区，体验缩放分级与内容自适应。</p></a>
-        <a class="card" href="/pages/components.html"><span class="tag">v1.5</span><h3>混合组件节点</h3><p>在同一张图中使用原生 DOM、Vue 和 React，体验组件编辑、生命周期和导出。</p></a>
-        <a class="card" href="/pages/business.html"><span class="tag">v1.4</span><h3>服务监控与编辑</h3><p>实时告警、流量连线、属性草稿、字段变更与受控组件。</p></a>
-        <a class="card" href="/pages/runtime.html"><span class="tag">v1.3</span><h3>响应式双画布</h3><p>数据绑定、事务回滚、权限、图层与插件命令。</p></a>
+        <a class="card" href="/pages/production.html" data-keywords="实时拓扑、字段冲突、容器重排与旧图迁移。">
+          <span class="tag">v2.0 RC</span>
+          <h3>服务监控与编排</h3>
+          <p>查看实时拓扑，模拟字段冲突与旧图迁移。</p>
+        </a>
+        <a class="card" href="/pages/containers.html" data-keywords="弹性排版、自动换行、成员排序与组件高度联动。">
+          <span class="tag">v1.9</span>
+          <h3>嵌套容器</h3>
+          <p>体验自动换行、成员排序与高度联动。</p>
+        </a>
+        <a class="card" href="/pages/routing.html" data-keywords="多障碍绕行、自动选端口、固定与精简折点、路径回退检查。">
+          <span class="tag">v1.8</span>
+          <h3>智能连线与端口</h3>
+          <p>调整端口和折点，观察路径如何绕开障碍。</p>
+        </a>
+        <a class="card" href="/pages/editing.html" data-keywords="多选吸附、间距标注、基准对齐、统一尺寸与指定间距。">
+          <span class="tag">v1.7</span>
+          <h3>精准排版</h3>
+          <p>用辅助线对齐多个节点，统一尺寸和间距。</p>
+        </a>
+        <a class="card" href="/pages/scale.html" data-keywords="对比平移耗时、调整视口缓冲区，体验缩放分级与内容自适应。">
+          <span class="tag">v1.6</span>
+          <h3>万节点与组件测量</h3>
+          <p>对比视口裁剪、分级缩放和自动测量。</p>
+        </a>
+        <a class="card" href="/pages/components.html" data-keywords="在同一张图中使用原生 DOM、Vue 和 React，体验组件编辑、生命周期和导出。">
+          <span class="tag">v1.5</span>
+          <h3>混合组件节点</h3>
+          <p>在同一画布编辑原生、Vue 和 React 节点。</p>
+        </a>
+        <a class="card" href="/pages/business.html" data-keywords="实时告警、流量连线、属性草稿、字段变更与受控组件。">
+          <span class="tag">v1.4</span>
+          <h3>服务监控与编辑</h3>
+          <p>模拟服务告警，观察数据与连线实时更新。</p>
+        </a>
+        <a class="card" href="/pages/runtime.html" data-keywords="数据绑定、事务回滚、权限、图层与插件命令。">
+          <span class="tag">v1.3</span>
+          <h3>响应式双画布</h3>
+          <p>在两张画布间同步数据，体验事务回滚。</p>
+        </a>
       </div>
     </section>
     <section class="demo-section" aria-labelledby="basics">
-      <h2 id="basics">基础功能</h2>
+      <div class="heading">
+        <h2 id="basics">基础功能</h2>
+        <output>8</output>
+        <a href="#versions">版本专题 ↑</a>
+      </div>
       <div class="cards">
-        <a class="card" href="/pages/editor.html"><span class="tag">编辑</span><h3>连接与变换</h3><p>端口拖线、重连、拐点、跨线桥、缩放、旋转与批量编辑。</p></a>
-        <a class="card" href="/pages/layouts.html"><span class="tag">布局</span><h3>布局与同心圆</h3><p>6 种内置布局（含新增同心圆）、3 种自定义布局注册方式；同心圆支持按拓扑深度 / 连接度数 / 组合归属 / 均匀分环，附测试案例数据。</p></a>
-        <a class="card" href="/pages/nodes.html"><span class="tag">节点</span><h3>节点与形状</h3><p>10 种形状、复杂内容交互、自定义图片节点、文本换行 / 省略、第三方图标库（Iconify / iconfont）、节点模板与增删动画。</p></a>
-        <a class="card" href="/pages/links.html"><span class="tag">连线</span><h3>连线与线型</h3><p>11 种线型、4 种路由（直线 / 正交 / 贝塞尔 / 自动绕行）、动画库、箭头层级与标签避让案例。</p></a>
-        <a class="card" href="/pages/groups.html"><span class="tag">组合</span><h3>组合展开 / 收起</h3><p>组合折叠为组合节点并自动重映射连线、嵌套组合、整组拖动与组内约束、组内布局与组合复制。</p></a>
-        <a class="card" href="/pages/dnd.html"><span class="tag">拖放</span><h3>拖放编排流程</h3><p>左侧工具栏预置 7 种节点，拖放到画布创建节点、拖到已有节点上自动建连，快速配置流程并保存。</p></a>
-        <a class="card" href="/pages/data.html"><span class="tag">数据</span><h3>数据与导出</h3><p>远程加载模拟测试用例 JSON、保存 / 恢复 / 清除快照，导出 JSON / SVG / PNG / PDF。</p></a>
-        <a class="card" href="/pages/bench.html"><span class="tag">性能</span><h3>500 节点性能</h3><p>加载 500 节点基准数据，实测渲染 / 布局 / 增量历史耗时，并执行交互流程自检（拖拽坐标 + 一次手势一条历史）。</p></a>
+        <a class="card" href="/pages/editor.html" data-keywords="端口拖线、重连、拐点、跨线桥、缩放、旋转与批量编辑。">
+          <span class="tag">编辑</span>
+          <h3>连接与变换</h3>
+          <p>拖动端口建连，编辑折点、旋转或缩放节点。</p>
+        </a>
+        <a class="card" href="/pages/layouts.html"
+          data-keywords="6 种内置布局（含新增同心圆）、3 种自定义布局注册方式；同心圆支持按拓扑深度 / 连接度数 / 组合归属 / 均匀分环，附测试案例数据。">
+          <span class="tag">布局</span>
+          <h3>布局与同心圆</h3>
+          <p>切换树形、环形、力导向等布局，试用自定义布局。</p>
+        </a>
+        <a class="card" href="/pages/nodes.html"
+          data-keywords="10 种形状、复杂内容交互、自定义图片节点、文本换行 / 省略、第三方图标库（Iconify / iconfont）、节点模板与增删动画。">
+          <span class="tag">节点</span>
+          <h3>节点与形状</h3>
+          <p>试用图片、图标、文本换行与自定义节点模板。</p>
+        </a>
+        <a class="card" href="/pages/links.html"
+          data-keywords="11 种线型、5 种路由（直线 / 正交 / 贝塞尔 / 自动绕行 / 智能正交）、动画库、箭头层级与标签避让案例。">
+          <span class="tag">连线</span>
+          <h3>连线与线型</h3>
+          <p>调整路由、箭头、动画与标签位置。</p>
+        </a>
+        <a class="card" href="/pages/groups.html" data-keywords="组合折叠为组合节点并自动重映射连线、嵌套组合、整组拖动与组内约束、组内布局与组合复制。">
+          <span class="tag">组合</span>
+          <h3>组合展开 / 收起</h3>
+          <p>折叠嵌套组合，观察连线重映射与移动约束。</p>
+        </a>
+        <a class="card" href="/pages/dnd.html" data-keywords="左侧工具栏预置 7 种节点，拖放到画布创建节点、拖到已有节点上自动建连，快速配置流程并保存。">
+          <span class="tag">拖放</span>
+          <h3>拖放编排流程</h3>
+          <p>从工具栏拖入节点，自动建连并保存流程。</p>
+        </a>
+        <a class="card" href="/pages/data.html"
+          data-keywords="远程加载模拟测试用例 JSON、保存 / 恢复 / 清除快照，导出 JSON / SVG / PNG / PDF。">
+          <span class="tag">数据</span>
+          <h3>数据与导出</h3>
+          <p>加载 JSON、恢复快照，导出 SVG、PNG 或 PDF。</p>
+        </a>
+        <a class="card" href="/pages/bench.html"
+          data-keywords="加载 500 节点基准数据，实测渲染 / 布局 / 增量历史耗时，并执行交互流程自检（拖拽坐标 + 一次手势一条历史）。">
+          <span class="tag">性能</span>
+          <h3>500 节点性能</h3>
+          <p>测量渲染、布局、撤销与拖动性能。</p>
+        </a>
       </div>
     </section>
-    <div class="footer">
-      <div>公共能力：<code>Diagram.zoomBy() / resetView() / fit() / onViewChange() / clientToWorld() / worldBounds()</code>、
-        <code>Overview</code> 鹰眼组件、<code>themes</code> 主题注册表、<code>ConcentricLayout</code>、<code>installPlugin()</code> 插件机制。</div>
-      <div>测试：<code>yarn test</code>（tsc 类型检查）、<code>node scripts/run-tests.mjs</code>（全量用例）、
-        <code>node scripts/run-tests.mjs tests/bench.ts</code>（500 节点性能基准）、<code>yarn dev</code> 启动本演示站。</div>
-      <div>插件：<a href="/docs/index.html">插件文档</a>（7 章 API 与实战）、<a href="/docs/playground.html">插件演练场</a>（4 个示例插件可安装 / 卸载）。</div>
-    </div>
-  </div>
+    <details class="dev-notes">
+      <summary>开发与测试命令</summary>
+      <p>
+        <code>yarn dev</code> 启动演示站 <br />
+        <code>yarn test</code> 检查类型<br />
+        <code>yarn test:unit</code> 运行全部用例<br />
+        <code>yarn bench</code> 测试 500 节点性能<br />
+      </p>
+      <p>画布 API 包括 zoomBy、resetView、fit、onViewChange、clientToWorld 和 worldBounds。<br />使用 Overview 添加鹰眼视图，使用
+        installPlugin 扩展编辑器。</p>
+    </details>
+    <footer>
+      <a href="https://www.npmjs.com/package/go-diagram">go-diagram · npm ↗</a>
+      <a href="#top">返回顶部 ↑</a>
+    </footer>
+  </main>
+  <script type="module" src="/demo/home.js"></script>
   <script type="module">
     import { installSourceViewer } from '/demo/source.js'
     installSourceViewer({ page: 'hub', title: '演示站首页' })
@@ -58,11 +168,13 @@
     const select = document.getElementById('themeSelect')
     const apply = (name, persist = true) => {
       document.documentElement.dataset.theme = name === 'light' || name === 'ocean' ? 'light' : 'dark'
+      document.documentElement.dataset.palette = name
       select.value = name
       if (persist) try { localStorage.setItem(key, name) } catch { /* noop */ }
     }
-    apply(localStorage.getItem(key) || 'light', false)
+    try { apply(localStorage.getItem(key) || 'light', false) } catch { apply('light', false) }
     select.addEventListener('change', () => apply(select.value))
   </script>
 </body>
+
 </html>

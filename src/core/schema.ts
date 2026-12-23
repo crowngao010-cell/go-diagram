@@ -1,3 +1,4 @@
+import { validContainer } from '../model/container'
 import type { DiagramData, GroupData, LinkData, NodeData } from '../model/types'
 import { SNAPSHOT_VERSION, DiagramPayload, DiagramSnapshot } from './persistence'
 
@@ -130,6 +131,7 @@ export function validateDiagram(data: unknown): ValidationIssue[] {
     }
   })
 
+  const owners = new Set<string>()
   groups.forEach((raw, index) => {
     const path = `groups[${index}]`
     if (!isRecord(raw)) { add(path, 'GROUP_NOT_OBJECT', '组合必须是对象'); return }
@@ -143,7 +145,20 @@ export function validateDiagram(data: unknown): ValidationIssue[] {
         add(`${path}.nodes[${i}]`, 'GROUP_MEMBER_MISSING', `成员节点不存在：${String(member)}`)
       }
     })
-    if (!raw.nodes.length) add(`${path}.nodes`, 'GROUP_EMPTY', '组合没有成员', 'warning')
+    if (raw.container !== undefined) {
+      if (nodeIds.has(id) || linkIds.has(id)) add(path + '.id', 'CONTAINER_ID', '容器 ID 与节点或连线重复')
+      if (raw.parent !== undefined && typeof raw.parent !== 'string') add(path + '.parent', 'CONTAINER_PARENT', '父容器 ID 必须是字符串')
+      if (!validContainer(raw.container)) add(path + '.container', 'CONTAINER', '容器配置无效，换行需设置正数 extent')
+      if (raw.padding !== undefined && (!finite(raw.padding) || raw.padding < 0)) {
+        add(path + '.padding', 'CONTAINER_PADDING', '容器内边距必须非负')
+      }
+      for (const member of raw.nodes) {
+        if (typeof member !== 'string') continue
+        if (owners.has(member)) add(path + '.nodes', 'CONTAINER_OWNER', '成员重复归属：' + member)
+        owners.add(member)
+      }
+    }
+    if (raw.container === undefined && !raw.nodes.length) add(`${path}.nodes`, 'GROUP_EMPTY', '组合没有成员', 'warning')
     if (raw.padding !== undefined && (!finite(raw.padding) || raw.padding < 0)) {
       add(`${path}.padding`, 'GROUP_PADDING', 'padding 必须是非负数', 'warning')
     }
@@ -159,6 +174,10 @@ export function validateDiagram(data: unknown): ValidationIssue[] {
   groups.forEach((raw, index) => {
     if (!isRecord(raw) || typeof raw.parent !== 'string') return
     const path = `groups[${index}].parent`
+    const owner = groups.find(g => isRecord(g) && g.id === raw.parent)
+    if (isRecord(owner) && (owner.container !== undefined) !== (raw.container !== undefined)) {
+      add(path, 'CONTAINER_PARENT', '自动容器与普通组合不能混合嵌套')
+    }
     if (!groupIds.has(raw.parent)) { add(path, 'GROUP_PARENT_MISSING', `父组合不存在：${raw.parent}`); return }
     const seen = new Set<string>([String(raw.id)])
     let parentName: string | undefined = raw.parent
@@ -227,7 +246,22 @@ export type MigrationResult = {
 export function migratePayload(payload: DiagramPayload): MigrationResult {
   const notes: string[] = []
   const meta = { ...(payload.meta ?? {}) }
-  const rawVersion = meta.version ?? meta.schemaVersion
+  for (const path of ['schemaVersion', 'version']) {
+    const version = meta[path]
+    const max = path === 'version' && meta.savedAt !== undefined ? SNAPSHOT_VERSION : CURRENT_SCHEMA_VERSION
+    if (path === 'schemaVersion' && version !== undefined &&
+        (!finite(version) || !Number.isSafeInteger(version) || version < 0)) {
+      throw new DiagramValidationError([{
+        path, code: 'INVALID_VERSION', severity: 'error', message: '格式版本必须是非负整数'
+      }])
+    }
+    if (finite(version) && version > max) {
+      throw new DiagramValidationError([{
+        path, code: 'FUTURE_VERSION', severity: 'error', message: '不支持的版本 ' + version
+      }])
+    }
+  }
+  const rawVersion = meta.schemaVersion ?? meta.version
   const fromVersion = finite(rawVersion) ? rawVersion : 0
   const data: DiagramData = {
     nodes: structuredClone(payload.data.nodes) as NodeData[],

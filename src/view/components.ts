@@ -1,3 +1,4 @@
+import { releaseAll } from '../runtime/release'
 import type { NodeData, Point } from '../model/types'
 import { DEFAULT_W, DEFAULT_H } from './geometry'
 
@@ -155,7 +156,9 @@ export class ComponentLayer {
 
   destroy() {
     if (this.frame !== undefined) cancelAnimationFrame(this.frame)
-    for (const [id, entry] of this.entries) this.remove(id, entry)
-    this.root.remove()
+    releaseAll([
+      ...Array.from(this.entries, ([id, entry]) => () => this.remove(id, entry)),
+      () => this.root.remove()
+    ])
   }
 }

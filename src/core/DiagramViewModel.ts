@@ -1,3 +1,4 @@
+import { reflowContainers, ContainerLayout } from '../model/container'
 import { Permissions } from '../model/base'
 import { assertValidDiagram } from './schema'
 import { ConnectionValidator, validConnection } from '../model/ports'
@@ -47,6 +48,8 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     super()
     this.data = structuredClone(data)
     refreshGroups(this.data)
+    this.reflow()
+    this.fullRefresh = false
     this.history.reset(this.data)
     // 数据对象会在 undo / load 时被替换，绑定实时取值让手势中的历史统计保持准确
     this.history.bind(() => this.data)
@@ -137,6 +140,9 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
   addGroup(group: GroupData) {
     if (!this.allowed('groupable')) throw new Error('Grouping disabled')
     if (this.getGroup(group.id)) throw new Error(`Group already exists: ${group.id}`)
+    if (group.container || this.groups.some(g => g.container)) {
+      assertValidDiagram({ ...this.data, groups: [...this.groups, group] })
+    }
     this.snapshot()
     const copy = structuredClone(group)
     if (!this.data.groups) this.data.groups = []
@@ -187,6 +193,7 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     const group = this.getGroup(id)
     if (!group) return
     if (group.nodes.some(member => !this.allowed('resizable', member))) return
+    if (group.container) return
     const old = this.getGroupBounds(id)
     if (!old || old.width <= 0 || old.height <= 0) return
     this.snapshot()
@@ -285,6 +292,42 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
 
   // ---- 事务：把多次坐标修改合并为一条历史 ----
 
+  private restoreGesture?: () => void
+  private gestureRebased = false
+
+  beginGesture() {
+    this.gestureRebased = false
+    const restore = this.history.saveGesture(this.data)
+    const positions = this.data.nodes.map(n => ({ n, x: n.x, y: n.y }))
+    const groups = this.groups.map(g => ({ g, bounds: g.bounds && { ...g.bounds } }))
+    this.restoreGesture = () => {
+      const current = new Map(this.data.nodes.map(n => [n.id, n]))
+      for (const { n, x, y } of positions) {
+        const node = current.get(n.id)
+        if (node) Object.assign(node, { x, y })
+      }
+      for (const { g, bounds } of groups) {
+        const group = this.getGroup(g.id)
+        if (group) group.bounds = bounds
+      }
+      restore()
+      if (this.gestureRebased) this.history.rebaseGestureStart(this.data)
+      this.changed()
+    }
+    this.beginTransaction()
+  }
+
+  finishGesture() {
+    this.restoreGesture = undefined
+    this.endTransaction()
+  }
+
+  cancelGesture() {
+    const restore = this.restoreGesture
+    this.finishGesture()
+    restore?.()
+  }
+
   beginTransaction() {
     this.transactionDepth++
     if (this.transactionDepth === 1) this.pendingSnapshot = true
@@ -302,9 +345,19 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
   private queued: Array<() => void> = []
   private dirty = false
 
-  allowed(action: keyof Permissions, id?: string, unlocking = false) {
+  allowed(action: keyof Permissions, id?: string, unlocking = false, movingGroup = false) {
     const element = id ? this.getNode(id) ?? this.getLink(id) ?? this.getGroup(id) : undefined
     const parents = id ? this.groups.filter(g => g.nodes.includes(id)) : []
+    for (const g of [...parents, ...this.groups.filter(g => g.id === id && g.container)]) {
+      let cursor: GroupData | undefined = g
+      while (cursor?.container && cursor.parent) {
+        const parent = this.getGroup(cursor.parent)
+        if (!parent || parents.includes(parent)) break
+        parents.push(parent)
+        cursor = parent
+      }
+    }
+    if (!movingGroup && action === 'movable' && parents.some(g => g.container)) return false
     const items = [element, ...parents].flatMap(item => item
       ? [item, this.data.layers?.find(layer => layer.id === item.layer)] : [])
     return [{ permissions: this.permissions, locked: false }, ...items].every(item =>
@@ -321,6 +374,8 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     const dirty = this.dirty
     const touched = new Map(this.touched)
     const full = this.fullRefresh
+    const appearance = this.appearanceOnly
+    const positions = this.positionsOnly
     const depth = ++this.atomicDepth
     let closed = false
     const finish = (commit: boolean) => {
@@ -337,6 +392,8 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
         this.dirty = dirty
         this.touched = touched
         this.fullRefresh = full
+        this.appearanceOnly = appearance
+        this.positionsOnly = positions
         super.emit('transaction:rollback', name)
         return
       }
@@ -345,9 +402,13 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
       const modified = this.dirty
       this.dirty = false
       if (modified) {
+        if (!record) this.reflow()
         if (record) this.history.record(before)
-        else this.history.rebase(before, this.data)
-        this.publishChanges()
+        else if (this.restoreGesture) {
+          this.history.rebaseGesture(before, this.data)
+          this.gestureRebased = true
+        } else this.history.rebase(before, this.data)
+        this.publishChanges(!record)
       }
       queue.forEach(notify => notify())
       super.emit('transaction:commit', name)
@@ -379,9 +440,27 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     return true
   }
 
+  reorderContainer(id: string, order: string[]) {
+    const group = this.getGroup(id)
+    if (!group?.container) throw Error('Unknown container: ' + id)
+    if (!this.allowed('editable', id) || !this.allowed('groupable', id)) return false
+    const members = new Set(group.nodes)
+    if (order.length !== members.size || new Set(order).size !== members.size || order.some(n => !members.has(n))) {
+      throw Error('Expected a permutation of container members')
+    }
+    if (order.every((n, i) => n === group.nodes[i])) return false
+    this.snapshot()
+    group.nodes = order.slice()
+    this.changed()
+    return true
+  }
+
   updateGroup(id: string, changes: Partial<GroupData>) {
     const group = this.getGroup(id)
     if (!group || !this.allowed('editable', id)) return
+    if ('container' in changes || group.container) {
+      assertValidDiagram({ ...this.data, groups: this.groups.map(g => g === group ? { ...g, ...changes, id } : g) })
+    }
     if ('nodes' in changes || 'parent' in changes) throw new Error('Use group membership methods')
     this.snapshot()
     Object.assign(group, structuredClone(changes), { id })
@@ -396,7 +475,9 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
       JSON.stringify(Reflect.get(node, key)) === JSON.stringify(value))) return
     this.snapshot()
     Object.assign(node, structuredClone(changes), { id })
-    this.changed(node)
+    this.changed(node, Object.keys(changes).every(key =>
+      ['data', 'text', 'fill', 'stroke', 'opacity'].includes(key)),
+      Object.keys(changes).every(key => key === 'x' || key === 'y'))
     this.emit('nodeUpdated', node)
   }
 
@@ -501,11 +582,23 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     const target = this.constrainedPosition(node, x, y)
     node.x = target.x
     node.y = target.y
-    this.changed(node)
+    this.changed(node, false, true)
     this.emit('nodeMoved', node)
   }
 
   /** 批量平移选中节点，整批只触发一次 changed；组内成员不会越出外框 */
+  canTranslateSelection(delta: Point) {
+    for (const id of this.selectedNodes) {
+      const node = this.getNode(id)
+      if (!node || !this.allowed('movable', id)) return false
+      const x = node.x + delta.x
+      const y = node.y + delta.y
+      const target = this.constrainedPosition(node, x, y)
+      if (target.x !== x || target.y !== y) return false
+    }
+    return true
+  }
+
   translateNodes(delta: Point) {
     const ids = [...this.selectedNodes].filter(id => this.allowed('movable', id))
     const nodes = ids.map(id => this.getNode(id)).filter((n): n is NodeData => !!n)
@@ -527,11 +620,11 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     if (!group || (delta.x === 0 && delta.y === 0)) return
     const groupIds = [id, ...groupDescendants(this.data, id)]
     const memberIds = [...new Set(groupIds.flatMap(gid => this.getGroup(gid)?.nodes ?? []))]
-    if (memberIds.some(member => !this.allowed('movable', member))) return
+    if (memberIds.some(member => !this.allowed('movable', member, false, true))) return
     const nodes = memberIds
       .map(nodeId => this.getNode(nodeId))
       .filter((n): n is NodeData => !!n)
-    if (!nodes.length) return
+    if (!nodes.length && !group.container) return
     this.snapshot()
     for (const node of nodes) {
       node.x += delta.x
@@ -718,7 +811,14 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
   private fullRefresh = false
   changedNodes?: NodeData[]
 
-  private changed(node?: NodeData) {
+  private positionsOnly = true
+  movedNodes?: NodeData[]
+  private appearanceOnly = true
+  geometryVersion = 0
+
+  private changed(node?: NodeData, appearance = false, position = false) {
+    this.positionsOnly &&= position
+    this.appearanceOnly &&= appearance
     if (node) this.touched.set(node.id, node)
     else this.fullRefresh = true
     if (this.atomicDepth) this.dirty = true
@@ -727,8 +827,24 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
 
   renderVersion = 0
 
-  private publishChanges() {
+  private containerCache = new Map<string, string>()
+  private measured: string[] = []
+
+  get reflowedContainers(): readonly string[] { return this.measured.slice() }
+
+  private reflow() {
+    this.measured = []
+    if (this.touched.size && this.appearanceOnly && !this.fullRefresh) return
+    if (reflowContainers(this.data, this.containerCache, this.measured)) this.fullRefresh = true
+  }
+
+  private publishChanges(prepared = false) {
+    if (!prepared) this.reflow()
     this.renderVersion++
+    if (!this.appearanceOnly || this.fullRefresh) this.geometryVersion++
+    this.movedNodes = this.positionsOnly && !this.fullRefresh ? [...this.touched.values()] : undefined
+    this.positionsOnly = true
+    this.appearanceOnly = true
     const previous = this.changedNodes
     this.changedNodes = this.fullRefresh ? undefined : [...this.touched.values()]
     this.touched.clear()

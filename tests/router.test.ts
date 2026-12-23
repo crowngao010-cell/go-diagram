@@ -17,8 +17,8 @@ const input = (obstacles: any[] = []) => ({
 })
 
 suite('连线路由几何', () => {
-  test('4 种内置路由已注册', () => {
-    for (const n of ['straight', 'orthogonal', 'bezier', 'avoid']) ok(routers.has(n), n)
+  test('5 种内置路由已注册', () => {
+    for (const n of ['straight', 'orthogonal', 'bezier', 'avoid', 'smart']) ok(routers.has(n), n)
     eq(routers.default, 'straight')
   })
   test('straight 返回两点 line', () => {

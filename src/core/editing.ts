@@ -111,10 +111,15 @@ export function bindEditing(diagram: Diagram<any, any>, svg: SVGSVGElement, inte
             end = pos
           }
           const box = nodeBounds(target)
-          if (!candidate && !target.ports?.length && p.x >= box.x && p.y >= box.y &&
+          if (!candidate && (diagram.autoPorts || !target.ports?.length) && p.x >= box.x && p.y >= box.y &&
               p.x <= box.x + box.width && p.y <= box.y + box.height) {
             const next = { ...link, [side]: target.id, [side + 'Port']: undefined }
-            if (vm.canConnect(next)) candidate = next
+            if (diagram.autoPorts) {
+              candidate = diagram.resolveLink(next)
+              const portId = side === 'from' ? candidate?.fromPort : candidate?.toPort
+              const hit = target.ports?.find(item => item.id === portId)
+              if (hit) end = portPoint(target, hit)
+            } else if (vm.canConnect(next)) candidate = next
           }
         }
         const { scale, offset } = diagram.view
@@ -227,6 +232,7 @@ export function bindEditing(diagram: Diagram<any, any>, svg: SVGSVGElement, inte
     finish(event.type === 'pointerup')
   }
   function key(event: KeyboardEvent) {
+    if (event.isComposing || event.keyCode === 229) return
     if (active) {
       if (event.key === 'Escape') finish(false)
       event.preventDefault()
@@ -239,9 +245,11 @@ export function bindEditing(diagram: Diagram<any, any>, svg: SVGSVGElement, inte
     const node = id && vm.getNode(id)
     if (target.closest('[data-group-toggle], [data-transform], [data-port], [data-bend]')) return
     if (link && !event.shiftKey) {
+      if (!vm.allowed('relinkable', link.id)) return
       const p = world(event)
-      const points = link.points?.slice() ?? []
-      const path = [nodeCenter(vm.getNode(link.from)!), ...points, nodeCenter(vm.getNode(link.to)!)]
+      const route = diagram.getLinkRoute(link.id)
+      const path = route.kind === 'cubic' ? [route.points[0], route.points[3]] : route.points
+      const points = path.slice(1, -1)
       let best = Infinity
       let index = 0
       for (let i = 1; i < path.length; i++) {
