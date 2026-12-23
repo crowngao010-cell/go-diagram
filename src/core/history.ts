@@ -173,7 +173,8 @@ export class History {
     return changed
   }
 
-  saveGesture() {
+  saveGesture(data?: DiagramData) {
+    if (data && this.gesture) this.finalize(data)
     const checkpoint = this.checkpoint
     const gesture = this.gesture
     const past = this.past.slice()
@@ -210,6 +211,28 @@ export class History {
     this.checkpoint = next
     this.past.push(patch)
     return deserialize(next)
+  }
+
+  rebaseGestureStart(data: DiagramData) {
+    this.checkpoint = serialize(data)
+    this.gesture = null
+  }
+
+  /** 在拖动的手势基线上合并业务推送，保留未完成的移动。 */
+  rebaseGesture(before: DiagramData, after: DiagramData) {
+    if (!this.gesture) return this.rebase(before, after)
+    const incoming = diff(serialize(before), serialize(after))
+    if (!incoming) return
+    const conflicts: string[] = []
+    try {
+      const next = applyPatch(this.checkpoint, incoming, 'after', conflicts)
+      if (conflicts.length) return this.rebase(before, after)
+      this.checkpoint = next
+    } catch {
+      // 结构替换不能安全地合并手势，按原有策略分段归档。
+      return this.rebase(before, after)
+    }
+    this.gesture = this.checkpoint
   }
 
   rebase(before: DiagramData, after: DiagramData) {

@@ -85,6 +85,7 @@ function viewportBounds(offset: Point, scale: number, svg: SVGSVGElement, buffer
 export class DiagramRenderer {
     private scene?: ReturnType<typeof prepareScene>
     private sceneVersion = -1
+    private geometryVersion = -1
     private obstacleVersion = 0
     private definition = ''
 
@@ -201,11 +202,21 @@ export class DiagramRenderer {
         const viewport = culling ? viewportBounds(offset, scale, this.svg, this.context?.overscan) : undefined
         const stable = !!this.context && !this.motion && !this.vm.inTransaction
         const indexed = stable && this.context?.spatialIndex !== false && data.nodes.length >= 256
-        const reused = stable && this.sceneVersion === this.vm.renderVersion && !!this.scene
+        // 仅原始节点引用可复用几何，派生视图及图层副本仍按数据版本刷新。
+        const byGeometry = !this.context?.project && this.scene?.data === data
+        if (stable && byGeometry && this.scene && this.vm.movedNodes &&
+            this.geometryVersion === this.vm.geometryVersion - 1 &&
+            this.scene.move(this.vm.movedNodes)) {
+            this.geometryVersion = this.vm.geometryVersion
+            this.obstacleVersion++
+        }
+        const reused = stable && !!this.scene && (this.sceneVersion === this.vm.renderVersion ||
+            (byGeometry && this.geometryVersion === this.vm.geometryVersion))
         if (!reused) {
             const projected = this.context?.project?.(data) ?? data
             this.obstacleVersion++
             this.scene = prepareScene(projected, routers.default)
+            this.geometryVersion = stable ? this.vm.geometryVersion : -1
             this.sceneVersion = stable ? this.vm.renderVersion : -1
         }
         const scene = this.scene!

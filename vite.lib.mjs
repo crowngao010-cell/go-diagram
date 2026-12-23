@@ -8,7 +8,7 @@ export default defineConfig({
     lib: {
       entry: 'src/index.ts',
       name: 'GoDiagram',
-      formats: ['es', 'cjs', 'umd'],
+      formats: ['umd'],
       fileName: format => ({
         es: 'index.js',
         cjs: 'index.cjs',

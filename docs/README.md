@@ -2,6 +2,8 @@
 
 `docs/` 是插件机制的**可交互文档**：既有按章节组织的 API 文档，也有能真正 `installPlugin()` 安装 / 卸载的示例插件演练场。全部为静态资源，由仓库根目录的 Vite dev server 直接服务。
 
+[v2.0 候选版技术指南](v2.0.md) · [验收记录](roadmap-v2.0.md) · [监控与编排](../pages/production.html)
+
 ## 目录结构
 
 | 文件 | 作用 |

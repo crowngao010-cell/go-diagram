@@ -48,7 +48,8 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     super()
     this.data = structuredClone(data)
     refreshGroups(this.data)
-    reflowContainers(this.data)
+    this.reflow()
+    this.fullRefresh = false
     this.history.reset(this.data)
     // 数据对象会在 undo / load 时被替换，绑定实时取值让手势中的历史统计保持准确
     this.history.bind(() => this.data)
@@ -292,15 +293,25 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
   // ---- 事务：把多次坐标修改合并为一条历史 ----
 
   private restoreGesture?: () => void
+  private gestureRebased = false
 
   beginGesture() {
-    const restore = this.history.saveGesture()
+    this.gestureRebased = false
+    const restore = this.history.saveGesture(this.data)
     const positions = this.data.nodes.map(n => ({ n, x: n.x, y: n.y }))
     const groups = this.groups.map(g => ({ g, bounds: g.bounds && { ...g.bounds } }))
     this.restoreGesture = () => {
-      for (const { n, x, y } of positions) Object.assign(n, { x, y })
-      for (const { g, bounds } of groups) g.bounds = bounds
+      const current = new Map(this.data.nodes.map(n => [n.id, n]))
+      for (const { n, x, y } of positions) {
+        const node = current.get(n.id)
+        if (node) Object.assign(node, { x, y })
+      }
+      for (const { g, bounds } of groups) {
+        const group = this.getGroup(g.id)
+        if (group) group.bounds = bounds
+      }
       restore()
+      if (this.gestureRebased) this.history.rebaseGestureStart(this.data)
       this.changed()
     }
     this.beginTransaction()
@@ -363,6 +374,8 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     const dirty = this.dirty
     const touched = new Map(this.touched)
     const full = this.fullRefresh
+    const appearance = this.appearanceOnly
+    const positions = this.positionsOnly
     const depth = ++this.atomicDepth
     let closed = false
     const finish = (commit: boolean) => {
@@ -379,6 +392,8 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
         this.dirty = dirty
         this.touched = touched
         this.fullRefresh = full
+        this.appearanceOnly = appearance
+        this.positionsOnly = positions
         super.emit('transaction:rollback', name)
         return
       }
@@ -387,10 +402,13 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
       const modified = this.dirty
       this.dirty = false
       if (modified) {
-        if (!record) reflowContainers(this.data)
+        if (!record) this.reflow()
         if (record) this.history.record(before)
-        else this.history.rebase(before, this.data)
-        this.publishChanges()
+        else if (this.restoreGesture) {
+          this.history.rebaseGesture(before, this.data)
+          this.gestureRebased = true
+        } else this.history.rebase(before, this.data)
+        this.publishChanges(!record)
       }
       queue.forEach(notify => notify())
       super.emit('transaction:commit', name)
@@ -457,7 +475,9 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
       JSON.stringify(Reflect.get(node, key)) === JSON.stringify(value))) return
     this.snapshot()
     Object.assign(node, structuredClone(changes), { id })
-    this.changed(node)
+    this.changed(node, Object.keys(changes).every(key =>
+      ['data', 'text', 'fill', 'stroke', 'opacity'].includes(key)),
+      Object.keys(changes).every(key => key === 'x' || key === 'y'))
     this.emit('nodeUpdated', node)
   }
 
@@ -562,7 +582,7 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     const target = this.constrainedPosition(node, x, y)
     node.x = target.x
     node.y = target.y
-    this.changed(node)
+    this.changed(node, false, true)
     this.emit('nodeMoved', node)
   }
 
@@ -791,7 +811,14 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
   private fullRefresh = false
   changedNodes?: NodeData[]
 
-  private changed(node?: NodeData) {
+  private positionsOnly = true
+  movedNodes?: NodeData[]
+  private appearanceOnly = true
+  geometryVersion = 0
+
+  private changed(node?: NodeData, appearance = false, position = false) {
+    this.positionsOnly &&= position
+    this.appearanceOnly &&= appearance
     if (node) this.touched.set(node.id, node)
     else this.fullRefresh = true
     if (this.atomicDepth) this.dirty = true
@@ -800,9 +827,24 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
 
   renderVersion = 0
 
-  private publishChanges() {
-    if (reflowContainers(this.data)) this.fullRefresh = true
+  private containerCache = new Map<string, string>()
+  private measured: string[] = []
+
+  get reflowedContainers(): readonly string[] { return this.measured.slice() }
+
+  private reflow() {
+    this.measured = []
+    if (this.touched.size && this.appearanceOnly && !this.fullRefresh) return
+    if (reflowContainers(this.data, this.containerCache, this.measured)) this.fullRefresh = true
+  }
+
+  private publishChanges(prepared = false) {
+    if (!prepared) this.reflow()
     this.renderVersion++
+    if (!this.appearanceOnly || this.fullRefresh) this.geometryVersion++
+    this.movedNodes = this.positionsOnly && !this.fullRefresh ? [...this.touched.values()] : undefined
+    this.positionsOnly = true
+    this.appearanceOnly = true
     const previous = this.changedNodes
     this.changedNodes = this.fullRefresh ? undefined : [...this.touched.values()]
     this.touched.clear()

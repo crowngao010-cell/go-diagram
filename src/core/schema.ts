@@ -246,7 +246,22 @@ export type MigrationResult = {
 export function migratePayload(payload: DiagramPayload): MigrationResult {
   const notes: string[] = []
   const meta = { ...(payload.meta ?? {}) }
-  const rawVersion = meta.version ?? meta.schemaVersion
+  for (const path of ['schemaVersion', 'version']) {
+    const version = meta[path]
+    const max = path === 'version' && meta.savedAt !== undefined ? SNAPSHOT_VERSION : CURRENT_SCHEMA_VERSION
+    if (path === 'schemaVersion' && version !== undefined &&
+        (!finite(version) || !Number.isSafeInteger(version) || version < 0)) {
+      throw new DiagramValidationError([{
+        path, code: 'INVALID_VERSION', severity: 'error', message: '格式版本必须是非负整数'
+      }])
+    }
+    if (finite(version) && version > max) {
+      throw new DiagramValidationError([{
+        path, code: 'FUTURE_VERSION', severity: 'error', message: '不支持的版本 ' + version
+      }])
+    }
+  }
+  const rawVersion = meta.schemaVersion ?? meta.version
   const fromVersion = finite(rawVersion) ? rawVersion : 0
   const data: DiagramData = {
     nodes: structuredClone(payload.data.nodes) as NodeData[],

@@ -44,3 +44,5 @@ export * from './adapters/components'
 export type { EditCommand, EditResult, SizeMode, Distribution } from './editing/commands'
 export * from './model/connections'
 export type { ContainerLayout } from './model/container'
+
+export { createModel } from './core'

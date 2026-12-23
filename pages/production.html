@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>服务监控与编排 · go-diagram</title>
+  <link rel="stylesheet" href="/demo/demo.css">
+  <style>
+    body { display:block; overflow:auto }
+    main { max-width:1200px; margin:auto; padding:24px }
+    nav, section { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:14px 0 }
+    [hidden] { display:none }
+    a { color:var(--accent); margin-right:auto }
+    #stage { height:56vh; min-height:410px; border:1px solid var(--border); border-radius:12px; overflow:hidden }
+    output { display:block; margin:12px 0; font-variant-numeric:tabular-nums }
+    textarea { width:100%; height:130px; box-sizing:border-box }
+    .service { padding:12px; border:2px solid #0891b2; border-radius:10px; background:#ecfeff; color:#164e63 }
+    .service input, .service button { pointer-events:auto; max-width:90% }
+  </style>
+</head>
+<body>
+  <main>
+    <nav>
+      <a href="/">← 演示首页</a>
+      <button id="monitor">监控拓扑</button>
+      <button id="flow">编排设计</button>
+      <button id="undo">撤销</button>
+      <button id="redo">重做</button>
+      <button id="fit">适应画布</button>
+      <button id="viewSource">查看源码</button>
+    </nav>
+    <h1 id="title"></h1>
+    <section id="live">
+      <button id="run">开始推送</button>
+      <button id="fault">切换网关故障</button>
+      <button id="conflict">模拟过期写入</button>
+      <button id="canvas">Canvas 静态预览</button>
+      <span>每 100 ms 更新 10 个服务，可同时拖动节点。</span>
+    </section>
+    <section id="editor">
+      <button id="collapse">折叠或展开</button>
+      <button id="bend">切换手动折点</button>
+      <button id="invalid">验证反向连接</button>
+      <button id="save">保存到下方</button>
+      <button id="preview">迁移预检</button>
+      <button id="load">确认加载</button>
+    </section>
+    <output id="metrics"></output>
+    <div id="stage"></div>
+    <canvas id="snapshot" hidden></canvas>
+    <output id="message" aria-live="polite"></output>
+    <textarea id="json" aria-label="编排 JSON" hidden></textarea>
+  </main>
+  <script type="module" src="/demo/pages/production.js"></script>
+</body>
+</html>

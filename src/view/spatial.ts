@@ -13,13 +13,27 @@ export class SpatialIndex<T> {
 
   constructor(private items: T[], box: (item: T) => Rect) {
     this.bounds = items.map(box)
-    this.bounds.forEach((rect, index) => {
-      if (!this.visit(rect, 64, key => {
-        const bucket = this.cells.get(key) ?? []
-        bucket.push(index)
-        this.cells.set(key, bucket)
-      })) this.spanning.push(index)
-    })
+    this.bounds.forEach((rect, index) => this.insert(index, rect))
+  }
+
+  private insert(index: number, rect: Rect) {
+    if (!this.visit(rect, 64, key => {
+      const bucket = this.cells.get(key) ?? []
+      bucket.push(index)
+      this.cells.set(key, bucket)
+    })) this.spanning.push(index)
+  }
+
+  update(index: number, rect: Rect) {
+    const previous = this.bounds[index]
+    if (!previous) throw RangeError('Unknown spatial index entry')
+    if (!this.visit(previous, 64, key => {
+      const bucket = this.cells.get(key)!
+      bucket.splice(bucket.indexOf(index), 1)
+      if (!bucket.length) this.cells.delete(key)
+    })) this.spanning.splice(this.spanning.indexOf(index), 1)
+    this.bounds[index] = rect
+    this.insert(index, rect)
   }
 
   private visit(rect: Rect, limit: number, callback: (key: string) => void) {

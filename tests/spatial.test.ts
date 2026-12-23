@@ -21,6 +21,25 @@ suite('空间索引与虚拟化', () => {
     }
   })
 
+  test('原地移动只更新节点与关联边的索引', () => {
+    installDOM({ incremental: true })
+    const input = data()
+    input.links = [{ id: 'remote', from: '498', to: '499', points: [] }]
+    const d = createDiagram({ container: '#diagram', data: input })
+    eq(d.renderStats.drawnLinks, 0)
+    d.updateNode('498', { x: 5, y: 5 })
+    d.flush()
+    ok(d.renderStats.sceneReused)
+    eq(d.renderStats.drawnLinks, 1)
+    d.updateNode('498', { x: 100000, y: 100000 })
+    d.flush()
+    eq(d.renderStats.drawnLinks, 0)
+    d.updateNode('498', { x: 5, y: 5 })
+    d.flush()
+    eq(d.renderStats.drawnLinks, 1)
+    d.destroy()
+  })
+
   test('平移复用、手动折点与索引开关一致', () => {
     installDOM()
     const d = createDiagram({ container: '#diagram', data: data(), viewport: { overscan: 0 } })

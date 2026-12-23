@@ -1,3 +1,5 @@
+import './legacy.test'
+import './maturity.test'
 import './containers.test'
 import './smart.test'
 import './precision.test'

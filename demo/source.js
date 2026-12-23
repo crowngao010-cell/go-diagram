@@ -74,6 +74,14 @@ export const PAGE_SOURCES = {
     { path: 'src/layout/simple.ts', label: '基础布局', note: 'Grid / Circular / Tree' },
     { path: 'src/layout/Layout.ts', label: '布局导出', note: '布局模块统一出口' }
   ],
+  production: [
+    { path: 'demo/pages/production.js', label: '生产场景', note: '监控与编排' },
+    { path: 'src/core.ts', label: '模型入口', note: '无 DOM 模型' },
+    { path: 'src/core/persistence.ts', label: '预检', note: '迁移前校验' },
+    { path: 'src/core/Diagram.ts', label: '字段提交', note: '变更订阅与冲突' },
+    { path: 'src/model/container.ts', label: '容器缓存', note: '排版复用' },
+    { path: 'tests/maturity.test.ts', label: '回归测试', note: 'v2.0' }
+  ],
   containers: [
     { path: 'demo/pages/containers.js', label: '容器演示', note: '排版与交互' },
     { path: 'src/model/container.ts', label: '容器布局', note: '测量与排列' },

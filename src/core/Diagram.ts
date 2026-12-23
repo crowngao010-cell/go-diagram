@@ -1,3 +1,4 @@
+import { releaseAll } from '../runtime/release'
 import type { ContainerLayout } from '../model/container'
 import { resolveConnection } from '../model/connections'
 import { linkRoute } from '../view/linkRenderer'
@@ -105,6 +106,30 @@ export class Diagram<N = unknown, L = unknown> {
     link(id: string) { return this.store.link(id) }
     group<G = unknown>(id: string) { return this.store.group<G>(id) }
 
+    /** 乐观并发控制。只比较本次提交涉及的业务字段。 */
+    commitFields(id: string, fields: Partial<N>, baseVersion: number, source = 'external') {
+        if (this.vm.inTransaction) throw Error('Commit external fields outside a transaction')
+        if (!this.vm.getNode(id)) throw Error('Unknown node: ' + id)
+        if (!Number.isSafeInteger(baseVersion) || baseVersion < 0 || baseVersion > this.store.revision.value) {
+            throw RangeError('Invalid base version')
+        }
+        const conflicts = Object.keys(fields).filter(key =>
+            this.store.fieldVersion('node', id, key) > baseVersion)
+        if (conflicts.length) this.context.emit('fields:conflict', { id, source, conflicts })
+        else if (this.vm.allowed('editable', id)) {
+            this.updateFields('node', id, fields, { source, history: false })
+            return { ok: true, conflicts }
+        }
+        return { ok: false, conflicts }
+    }
+
+    /** 排除来自当前宿主的回声，返回取消订阅函数。 */
+    observeChanges(source: string, listener: (event: import('../runtime/changes').ChangeSet) => void) {
+        return this.on('changeset:committed', event => {
+            if (event.source !== source) listener(event)
+        })
+    }
+
     updateFields<K extends 'node' | 'link' | 'group'>(
         kind: K, id: string,
         fields: Partial<K extends 'node' ? N : K extends 'link' ? L : Record<string, unknown>>,
@@ -143,7 +168,11 @@ export class Diagram<N = unknown, L = unknown> {
     unlockNode(id: string) { this.updateNode(id, { locked: false }) }
     hideNode(id: string) { this.updateNode(id, { hidden: true }) }
     showNode(id: string) { this.updateNode(id, { hidden: false }) }
-    use(plugin: DiagramPlugin) { this.context.install(this, plugin); return this }
+    use(plugin: DiagramPlugin) {
+        if (this.destroyed) throw Error('Diagram destroyed')
+        this.context.install(this, plugin)
+        return this
+    }
     unuse(name: string) { this.context.uninstall(name) }
     invalidate() {
         this.renderer?.invalidateScene()
@@ -180,8 +209,11 @@ export class Diagram<N = unknown, L = unknown> {
             throw error
         }
     }
-    batch<T>(fn: () => T, options: { history?: boolean } = {}) {
-        return batch(() => this.transaction('batch', fn, options.history !== false))
+    batch<T>(fn: () => T, options: { history?: boolean; source?: string } = {}) {
+        const previous = this.source
+        this.source = options.source ?? previous
+        try { return batch(() => this.transaction('batch', fn, options.history !== false)) }
+        finally { this.source = previous }
     }
     applyPatch(patch: GraphPatch<N,L>, options: { source?: string; history?: boolean } = {}) {
         const old = this.source
@@ -292,6 +324,20 @@ export class Diagram<N = unknown, L = unknown> {
         if (this.mounted) this.unmount()
         const host = typeof container === 'string' ? document.querySelector<HTMLElement>(container) : container
         if (!host) throw new Error('Diagram container was not found')
+        try {
+            return this.attach(host)
+        } catch (error) {
+            if (this.mounted) this.unmount()
+            else {
+                this.context.componentLayer?.destroy()
+                this.context.componentLayer = undefined
+                this.svg?.remove()
+            }
+            throw error
+        }
+    }
+
+    private attach(host: HTMLElement) {
         this.host = host
         if (getComputedStyle(host).position === 'static') host.style.position = 'relative'
         host.innerHTML = ''
@@ -341,7 +387,7 @@ export class Diagram<N = unknown, L = unknown> {
 
         this.disposers.push(this.vm.on('changed', () => {
             this.renderer.cancelTransitions()
-            if (this.options && !this.gestureActive && !this.transitionBudget) this.invalidate()
+            if (this.options && !this.gestureActive && !this.transitionBudget) this.scheduler.schedule()
             else this.render()
         }))
         this.disposers.push(this.vm.on('selectionChanged', () => this.render()))
@@ -461,16 +507,35 @@ export class Diagram<N = unknown, L = unknown> {
     destroy() {
         if (this.destroyed) return
         this.destroyed = true
-        this.unmount()
-        this.lifetime.forEach(stop => stop())
-        this.context.emit('destroyed', this)
-        this.context.destroy()
-        this.vm.clearListeners()
-        this.viewListeners.clear()
-        this.actionListeners.clear()
+        releaseAll([
+            () => this.unmount(),
+            ...this.lifetime.splice(0),
+            () => this.context.emit('destroyed', this),
+            () => this.context.destroy(),
+            () => this.vm.clearListeners(),
+            () => this.viewListeners.clear(),
+            () => this.actionListeners.clear()
+        ])
+    }
+
+    private animationTimers = new Set<number>()
+
+    private afterAnimation(fn: () => void, duration: number) {
+        let fired = false
+        let timer: number | undefined
+        timer = window.setTimeout(() => {
+            fired = true
+            if (timer !== undefined) this.animationTimers.delete(timer)
+            fn()
+        }, duration)
+        if (!fired) this.animationTimers.add(timer)
     }
 
     unmount() {
+        for (const timer of this.animationTimers) window.clearTimeout(timer)
+        this.animationTimers.clear()
+        this.entering.clear()
+        this.exiting.clear()
         if (!this.mounted) return
         this.mounted = false
         if (this.gestureActive) {
@@ -478,15 +543,17 @@ export class Diagram<N = unknown, L = unknown> {
             this.vm.cancelGesture()
             this.guides = []
         }
-        this.scheduler.cancel()
-        this.renderer.cancelTransitions()
-        this.disposers.forEach(dispose => dispose())
-        this.disposers = []
-        this.context.componentLayer?.destroy()
+        const layer = this.context.componentLayer
         this.context.componentLayer = undefined
-        this.menu.destroy()
-        this.svg.remove()
-        this.context.emit('unmounted', this)
+        releaseAll([
+            () => this.scheduler.cancel(),
+            () => this.renderer.cancelTransitions(),
+            ...this.disposers.splice(0),
+            () => layer?.destroy(),
+            () => this.menu?.destroy(),
+            () => this.svg.remove(),
+            () => this.context.emit('unmounted', this)
+        ])
     }
 
     private render(overlay?: RenderOverlay, preserveTransition = false) {
@@ -618,7 +685,7 @@ export class Diagram<N = unknown, L = unknown> {
         this.entering.set(node.id, animation)
         this.render(undefined, true)
         const duration = (node.animationSpeed ?? def.duration) * 1000
-        window.setTimeout(() => {
+        this.afterAnimation(() => {
             this.entering.delete(node.id)
             if (!this.destroyed) this.render(undefined, true)
         }, duration + 30)
@@ -637,7 +704,7 @@ export class Diagram<N = unknown, L = unknown> {
         this.exiting.set(id, name)
         this.render(undefined, true)
         const duration = (node.animationSpeed ?? def.duration) * 1000
-        window.setTimeout(() => {
+        this.afterAnimation(() => {
             this.exiting.delete(id)
             if (!this.destroyed) this.vm.removeNode(id)
         }, duration)

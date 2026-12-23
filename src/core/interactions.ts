@@ -327,9 +327,10 @@ export function bindInteractions(host: InteractionHost): () => void {
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.isComposing || event.keyCode === 229) return
     if (event.defaultPrevented || (document.activeElement?.closest?.('[data-diagram-root]') && !svg.contains(document.activeElement))) return
     const target = event.target as HTMLElement | null
-    if (target?.closest?.('[data-component-id]')) return
+    if (target?.isContentEditable || target?.closest?.('[data-component-id]')) return
     if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
     const key = event.key.toLowerCase()
     const mod = event.ctrlKey || event.metaKey

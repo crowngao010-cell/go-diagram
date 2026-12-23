@@ -12,12 +12,13 @@
 
 | 版本 | 技术栈 | 测试 | 运行时依赖 | 默认主题 |
 |:---:|:---:|:---:|:---:|:---:|
-| **v1.9.0** | TypeScript · SVG | **287 / 287 PASS** | **0** | 浅色（可切换） |
+| **v2.0.0-rc.1** | TypeScript · SVG | **306 / 306 PASS** | **0** | 浅色（可切换） |
 
 ## 版本导航
 
 | 版本 | 技术文档 | 演示示例 | 升级日志 |
 |:---:|:---|:---|:---:|
+| **v2.0 RC** | [模块与迁移](docs/v2.0.md) | [监控与编排](pages/production.html) | [2.0.0-rc.1](upgrades/2.0.0-rc.1.md) |
 | **v1.9** | [嵌套容器](docs/v1.9.md) | [弹性排版](pages/containers.html) | [v1.9.0](upgrades/1.9.0.md) |
 | **v1.8** | [智能连线与端口](docs/v1.8.md) | [路由与路径编辑](pages/routing.html) | [v1.8.0](upgrades/1.8.0.md) |
 | **v1.7** | [精准排版](docs/v1.7.md) | [吸附与批量编辑](pages/editing.html) | [v1.7.0](upgrades/1.7.0.md) |
@@ -56,7 +57,7 @@
 | 编辑 | 框选 / 多选 · 建连校验 · 复制粘贴 · 撤销重做 · 参考线吸附 · 键盘 / ARIA |
 | 组合 | 嵌套组合 · 展开 / 收起 · 组内约束与布局 · 连线重映射 |
 | 生态 | 10 套 `Registry<T>` · `installPlugin()` · React / Vue 适配 · 插件文档站与演练场 |
-| 工程 | schema 校验与迁移 · 增量历史 · 287 条用例 · 500 节点基准 · SVG / PNG / PDF 导出 |
+| 工程 | schema 校验与迁移 · 增量历史 · 306 条用例 · 500 节点基准 · SVG / PNG / PDF 导出 |
 
 ## 当前能力
 
@@ -83,7 +84,7 @@
 
 ### 工程与生态
 
-- **v0.5 工程地基**：`validateDiagram()` / `assertValidDiagram()` / `migratePayload()` 统一校验与旧字段迁移；`History` 用实体级增量补丁替代全量快照（手势级 `pending` 语义）；`tests/` 下 287 条用例含 DOM mock 与 `scripts/run-tests.mjs` 一键 runner
+- **v0.5 工程地基**：`validateDiagram()` / `assertValidDiagram()` / `migratePayload()` 统一校验与旧字段迁移；`History` 用实体级增量补丁替代全量快照（手势级 `pending` 语义）；`tests/` 下 306 条用例含 DOM mock 与 `scripts/run-tests.mjs` 一键 runner
 - **v0.6 渲染与规模化**：`DiagramRenderer` 增量渲染（按 id + signature diff 复用 DOM）、视口裁剪与 `RenderStats`、`routers` 4 种连线路由、4 款主题 token、`textWrap` 三模式与复杂内容自适应
 - **v0.7 交互与可达性**：PointerEvent 统一鼠标/触屏与双指缩放（已修复原型 getter 丢坐标问题）、网格吸附与参考线、包围盒相交框选、键盘方向键 / 焦点环 / ARIA、SVG·PNG·PDF 导出增强
 - **v1.0 生态**：统一 `Registry<T>` 基类覆盖 10 套注册表、`installPlugin()` / `createPlugin()` 插件机制、`renderers` / `tools` 自定义渲染器与工具、`createAdapter()` / `createReactComponent()` / `createVueComponent()` 框架适配
@@ -142,7 +143,7 @@ const off = diagram.shortcuts.register('Ctrl+D', () => {
 
 ## 快速开始
 
-发布后使用 `npm install go-diagram`。本地在项目目录执行 `npm pack`，在消费项目中执行 `npm install /path/to/go-diagram-1.9.0.tgz`。
+发布后使用 `npm install go-diagram`。本地在项目目录执行 `npm pack`，在消费项目中执行 `npm install /path/to/go-diagram-2.0.0-rc.1.tgz`。
 
 ```ts
 import { Diagram } from 'go-diagram'
@@ -170,7 +171,7 @@ yarn dev
 |---|---|
 | `yarn build` | 生成 ESM、CommonJS、UMD 和类型声明，输出到 `dist/` |
 | `yarn test` | `tsc --noEmit` 类型检查 |
-| `yarn test:unit` | 全量单元 / 渲染 / 交互断言（287 条，输出 PASS / FAIL 计数） |
+| `yarn test:unit` | 全量单元 / 渲染 / 交互断言（306 条，输出 PASS / FAIL 计数） |
 | `yarn bench` | 500 节点性能基准（渲染 / 布局 / 历史 / 交互 / 快照 / Overview） |
 | `yarn gen:data` | 重新生成 100 / 500 / 1000 / 5000 节点基准数据 |
 | `yarn smoke:docs` | Chrome CDP 端到端校验插件文档站（需 9222 调试端口） |
@@ -575,7 +576,7 @@ index.html                      演示站导航首页
 pages/*.html                    7 个按功能分类的演示页
 demo/                           演示站共享样式、数据、预置节点、源码查看器（source.js + source.css）与各页脚本
 docs/                           插件文档站（7 章文档 + 演练场 + 4 个示例插件）
-tests/                          287 条用例、DOM mock、测试数据与 500 节点基准脚本
+tests/                          306 条用例、DOM mock、测试数据与 500 节点基准脚本
 scripts/sync-icons.mjs          同步 icones.js.org 图标集到 public/data（yarn icons:sync）
 scripts/gen-test-data.mjs       确定性生成 100/500/1000/5000 节点基准数据
 scripts/run-tests.mjs           esbuild 打包测试入口后由 Node 执行
@@ -591,7 +592,7 @@ package.json                    scripts 与 iconSources 默认配置
 
 以下是按优先级排列的演进方向，版本号为规划目标，非承诺时间。已完成的项标记为 `[x]`，未开始的标记为 `[ ]`。
 
-> **下一版本**：[v1.1 — 生产可用性与交付闭环](#v11--生产可用性与交付闭环规划中)（规划中，尚未实现）。
+> **下一版本**：[v2.0 内核模块化与 API 稳定](docs/roadmap-v2.0.md)（候选版验收中）。以下保留早期路线图，已交付能力请查阅版本导航。
 
 > **规划原则**：功能面已基本铺齐（表现力 / 编辑闭环 / 组合 / 数据闭环 / 第三方图标源），瓶颈从「能不能做」转为「能不能规模化、能不能被别人集成」。因此顺序是 **工程地基 → 渲染与规模化 → 交互精细化 → 生态**；每条给出可验证的验收标准，按依赖顺序落地，避免在没有回归保护的情况下继续堆功能。
 >
@@ -644,7 +645,7 @@ package.json                    scripts 与 iconSources 默认配置
 
 ### v0.5 — 工程化地基（已完成）
 
-- [x] **测试体系**：`tests/harness.ts` 轻量断言 + DOM mock，`scripts/run-tests.mjs` 用 esbuild 打包后 Node 执行；287 条用例覆盖 schema / 增量历史 / ViewModel / 布局 / 注册表 / 主题 / 路由 / 增量渲染 / 组合 / 交互 / 导出 / 适配 / 持久化 / 数据集 / 视图工具
+- [x] **测试体系**：`tests/harness.ts` 轻量断言 + DOM mock，`scripts/run-tests.mjs` 用 esbuild 打包后 Node 执行；306 条用例覆盖 schema / 增量历史 / ViewModel / 布局 / 注册表 / 主题 / 路由 / 增量渲染 / 组合 / 交互 / 导出 / 适配 / 持久化 / 数据集 / 视图工具
 - [x] **schema 校验与版本迁移**：`validateDiagram()` / `diagramErrors()` / `assertValidDiagram()`、`validateSnapshot()`、`migratePayload()`；`load` / `restore` / `loadFromURL` 统一走校验，脏数据被拒绝且不改动当前画布
 - [x] **撤销重做增量历史**：`History` 按实体 id 序列化并计算 diff 补丁，支持手势级 pending、undo / redo / reset 与 `HistoryStats` 内存统计
 - [x] **版本与发布准备**：`package.json` 版本、`types` / `files` 字段与完整脚本集

@@ -48,10 +48,40 @@ export function prepareScene(input: DiagramData, defaultRoute = 'straight') {
     return { x: x - margin, y: y - margin, width: right - x + 2 * margin, height: bottom - y + 2 * margin }
   }
 
+  let nodeSlots: Map<string, number> | undefined
+  let incident: Map<string, number[]> | undefined
+
   return {
     data, graph, nodes, centers, obstacles, positions, definition, linkBounds,
     nodeIndex: undefined as SpatialIndex<NodeData> | undefined,
     linkIndex: undefined as SpatialIndex<LinkData> | undefined,
+    move(items: NodeData[]) {
+      if (items.some(n => nodes.get(n.id) !== n)) return false
+      nodeSlots ??= new Map(graph.nodes.map((n, i) => [n.id, i]))
+      if (this.linkIndex && !incident) {
+        incident = new Map()
+        graph.links.forEach((link, i) => {
+          for (const id of [link.from, link.to]) {
+            const list = incident!.get(id) ?? []
+            list.push(i)
+            incident!.set(id, list)
+          }
+        })
+      }
+      const links = new Set<number>()
+      for (const node of items) {
+        const i = nodeSlots.get(node.id)!
+        const rect = bounds(node)
+        obstacles[i] = rect
+        boxes.set(node.id, rect)
+        centers.set(node.id, nodeCenter(node))
+        positions.set(node.id, { x: node.x, y: node.y })
+        this.nodeIndex?.update(i, rect)
+        for (const j of incident?.get(node.id) ?? []) links.add(j)
+      }
+      for (const j of links) this.linkIndex?.update(j, linkBounds(graph.links[j]))
+      return true
+    },
     index() {
       this.nodeIndex ??= new SpatialIndex(graph.nodes, node => boxes.get(node.id)!)
       this.linkIndex ??= new SpatialIndex(graph.links, linkBounds)

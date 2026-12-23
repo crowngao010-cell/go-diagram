@@ -232,6 +232,7 @@ export function bindEditing(diagram: Diagram<any, any>, svg: SVGSVGElement, inte
     finish(event.type === 'pointerup')
   }
   function key(event: KeyboardEvent) {
+    if (event.isComposing || event.keyCode === 229) return
     if (active) {
       if (event.key === 'Escape') finish(false)
       event.preventDefault()

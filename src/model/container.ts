@@ -82,11 +82,16 @@ function pack(group: GroupData, items: Item[]): Item {
 }
 
 /** 先测量再定位。仅处理声明了 container 的组合，节点保持世界坐标。 */
-export function reflowContainers(data: DiagramData) {
+export function reflowContainers(data: DiagramData, cache?: Map<string, string>, measured: string[] = []) {
   const containers = data.groups?.filter(g => g.container)
-  if (!containers?.length) return false
+  if (!containers?.length) {
+    cache?.clear()
+    return false
+  }
+  let changed = false
   const nodes = new Map(data.nodes.map(n => [n.id, n]))
   const ids = new Set(containers.map(g => g.id))
+  if (cache) for (const id of cache.keys()) if (!ids.has(id)) cache.delete(id)
   const children = new Map<string, GroupData[]>()
   for (const g of containers) {
     if (!g.parent) continue
@@ -96,6 +101,15 @@ export function reflowContainers(data: DiagramData) {
   }
   function measure(group: GroupData): Item {
     const items: Item[] = []
+    const signature = () => JSON.stringify([
+      group.container, group.padding, group.bounds,
+      group.nodes.map(id => {
+        const n = nodes.get(id)
+        return [id, n?.x, n?.y, n?.width, n?.height, n?.angle]
+      }),
+      children.get(group.id)?.map(g => [g.id, !!g.label, g.bounds])
+    ])
+    let childDirty = false
     for (const id of group.nodes) {
       const node = nodes.get(id)
       if (!node) continue
@@ -113,18 +127,37 @@ export function reflowContainers(data: DiagramData) {
       })
     }
     for (const child of children.get(group.id) ?? []) {
+      const count = measured.length
       const item = measure(child)
+      if (count !== measured.length) childDirty = true
       const header = child.label ? 32 : 0
       items.push({
         width: item.width, height: item.height + header,
         place(x, y) { item.place(x, y + header) }
       })
     }
-    return pack(group, items)
+    const bounds = group.bounds
+    const reuse = bounds && cache && !childDirty && cache.get(group.id) === signature()
+    let layout = reuse ? undefined : pack(group, items)
+    if (layout) measured.push(group.id)
+    return {
+      width: layout?.width ?? bounds!.width,
+      height: layout?.height ?? bounds!.height,
+      place(x, y) {
+        if (!layout && bounds?.x === x && bounds.y === y) return
+        if (!layout) {
+          layout = pack(group, items)
+          measured.push(group.id)
+        }
+        layout.place(x, y)
+        changed = true
+        cache?.set(group.id, signature())
+      }
+    }
   }
   for (const root of containers) {
     if (root.parent && ids.has(root.parent)) continue
     measure(root).place(root.bounds?.x ?? 0, root.bounds?.y ?? 0)
   }
-  return true
+  return changed
 }

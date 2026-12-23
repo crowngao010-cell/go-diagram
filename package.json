@@ -1,6 +1,6 @@
 {
     "name": "go-diagram",
-    "version": "1.9.0",
+    "version": "2.0.0-rc.1",
     "type": "module",
     "license": "MIT",
     "description": "基于 TypeScript、MVVM 与 SVG 的可扩展交互式图编辑器",
@@ -13,12 +13,25 @@
             "import": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
             "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
         },
+        "./core": {
+            "import": { "types": "./dist/core.d.ts", "default": "./dist/core.js" },
+            "require": { "types": "./dist/core.d.cts", "default": "./dist/core.cjs" }
+        },
+        "./svg": {
+            "import": { "types": "./dist/svg.d.ts", "default": "./dist/svg.js" },
+            "require": { "types": "./dist/svg.d.cts", "default": "./dist/svg.cjs" }
+        },
+        "./layouts": {
+            "import": { "types": "./dist/layouts.d.ts", "default": "./dist/layouts.js" },
+            "require": { "types": "./dist/layouts.d.cts", "default": "./dist/layouts.cjs" }
+        },
         "./package.json": "./package.json"
     },
     "publishConfig": { "registry": "https://registry.npmjs.org/", "access": "public" },
     "files": [
         "dist",
         "PROJECT_POSITIONING.md",
+        "guidelines",
         "docs/v1.3.md",
         "docs/v1.4.md",
         "docs/v1.5.md",
@@ -26,17 +39,21 @@
         "docs/v1.7.md",
         "docs/v1.8.md",
         "docs/v1.9.md",
+        "docs/v2.0.md",
+        "docs/roadmap-v2.0.md",
         "upgrades",
         "README.md"
     ],
     "scripts": {
-        "build": "vite build --config vite.lib.mjs && tsc --emitDeclarationOnly && node scripts/package-types.mjs",
-        "prepack": "npm run build",
+        "build": "vite build --config vite.lib.mjs && vite build --config vite.entries.mjs && tsc --emitDeclarationOnly && node scripts/package-types.mjs",
+        "check:entries": "node scripts/check-entries.mjs",
+        "prepack": "npm run build && npm run check:entries",
         "prepublishOnly": "npm test && npm run test:unit",
         "dev": "vite",
         "test": "tsc --noEmit",
         "test:unit": "node scripts/run-tests.mjs",
         "bench:snap": "node scripts/run-tests.mjs tests/bench-snap.ts",
+        "bench:production": "node scripts/run-tests.mjs tests/bench-production.ts",
         "bench:pan": "node scripts/run-tests.mjs tests/bench-pan.ts",
         "bench:fields": "node scripts/run-tests.mjs tests/bench-fields.ts",
         "bench": "node scripts/run-tests.mjs tests/bench.ts",
