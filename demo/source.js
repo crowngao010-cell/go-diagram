@@ -280,9 +280,13 @@ export function highlightLines(source, lang = 'javascript') {
 }
 
 /** 读取原文：Vite dev server 的 ?raw 返回 `export default "<json string>"`；HTML/JSON 直接取纯文本。 */
+function sourceURL(path) {
+  return import.meta.env.PROD ? import.meta.env.BASE_URL + 'sources/' + path + '.txt' : '/' + path
+}
+
 async function fetchSource(path) {
-  const plain = `/${path}`
-  if (!/\.(js|ts|mjs|css)$/.test(path)) {
+  const plain = sourceURL(path)
+  if (import.meta.env.PROD || !/\.(js|ts|mjs|css)$/.test(path)) {
     const response = await fetch(plain)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
     return await response.text()
@@ -322,7 +326,7 @@ export function installSourceViewer({ page, title }) {
   if (!document.querySelector('link[data-source-viewer]')) {
     const link = document.createElement('link')
     link.rel = 'stylesheet'
-    link.href = '/demo/source.css'
+    link.href = import.meta.env.BASE_URL + 'demo/source.css'
     link.dataset.sourceViewer = '1'
     document.head.appendChild(link)
   }
@@ -474,7 +478,7 @@ export function installSourceViewer({ page, title }) {
       ? `已复制 /${file.path}（${source.split('\n').length} 行 · ${langMeta(file.lang).label}）`
       : '复制失败：浏览器未授权剪贴板，请手动选中代码复制'
   })
-  el('sourceOpen').addEventListener('click', () => window.open(`/${activeFile().path}`, '_blank', 'noopener'))
+  el('sourceOpen').addEventListener('click', () => window.open(sourceURL(activeFile().path), '_blank', 'noopener'))
   document.addEventListener('keydown', event => {
     if (!isOpen()) return
     // 面板打开时吞掉按键，避免画布的 window 级监听（撤销 / 方向键移动 / 删除）误触发

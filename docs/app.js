@@ -99,8 +99,8 @@ function renderSidebar(current) {
     }).join('')}
     <div class="nav-about">
       <div class="nav-about-title">关于</div>
-      <a href="/README.md" class="nav-link external" data-icon="↗">项目 README</a>
-      <a href="/index.html" class="nav-link" data-icon="←">返回演示站</a>
+      <a href="https://github.com/crowngao010-cell/go-diagram#readme" class="nav-link external" data-icon="↗">项目 README</a>
+      <a href="../index.html" class="nav-link" data-icon="←">返回演示站</a>
     </div>`
   el('docSidebar').querySelector('.nav-link.active')?.scrollIntoView({ block: 'nearest' })
 }

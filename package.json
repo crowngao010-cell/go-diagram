@@ -68,6 +68,8 @@
         "check:entries": "node scripts/check-entries.mjs",
         "prepack": "npm run build && npm run check:entries",
         "prepublishOnly": "npm test && npm run test:unit",
+        "build:pages": "vite build --config vite.pages.mjs",
+        "preview:pages": "vite preview --config vite.pages.mjs",
         "dev": "vite",
         "test": "tsc --noEmit",
         "test:unit": "node scripts/run-tests.mjs",

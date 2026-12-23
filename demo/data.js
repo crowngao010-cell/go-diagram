@@ -146,7 +146,7 @@ export function assignIcons(kind) {
 /** 初始化 icones.js.org（Iconify）本地副本、iconfont symbol 源与节点模板库。 */
 export async function initIcons() {
   try {
-    const res = await fetch('/data/iconify.json')
+    const res = await fetch(import.meta.env.BASE_URL + 'data/iconify.json')
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     iconStats.iconify = registerIconifyJSON(await res.json()).length
   } catch (error) {

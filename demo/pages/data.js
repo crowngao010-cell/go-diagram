@@ -3,9 +3,9 @@ import { createDemoPage } from '../kit.js'
 import { snapshot, initIcons, iconStats } from '../data.js'
 
 const REMOTE = [
-  ['/data/testcase-flow.json', '模拟测试用例（12 条）'],
-  ['/data/architecture-flow.json', '架构流程图（14 节点 / 17 连线）'],
-  ['/data/bench-500.json', '500 节点基准数据']
+  [import.meta.env.BASE_URL + 'data/testcase-flow.json', '模拟测试用例（12 条）'],
+  [import.meta.env.BASE_URL + 'data/architecture-flow.json', '架构流程图（14 节点 / 17 连线）'],
+  [import.meta.env.BASE_URL + 'data/bench-500.json', '500 节点基准数据']
 ]
 
 const toolbar = `

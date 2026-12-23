@@ -30,7 +30,7 @@ createDemoPage({
       const count = Number(el('benchSize').value)
       setStatus(`正在请求 /data/bench-${count}.json ...`)
       try {
-        const payload = await diagram.loadFromURL(`/data/bench-${count}.json`, { fit: false, applyLayout: false })
+        const payload = await diagram.loadFromURL(`${import.meta.env.BASE_URL}data/bench-${count}.json`, { fit: false, applyLayout: false })
         diagram.setCulling(culling)
         diagram.fit()
         api.overview?.refresh()
