@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>嵌套容器 · go-diagram</title>
+  <link rel="stylesheet" href="/demo/demo.css">
+  <style>
+    body { display:block; overflow:auto }
+    main { max-width:1120px; margin:auto; padding:24px }
+    nav, section { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
+    nav a { margin-right:auto; color:var(--accent) }
+    #stage { height:clamp(440px,60vh,720px); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin:16px 0 }
+    .gateway { background:#ecfeff; color:#164e63; border:2px solid #0e7490; border-radius:10px; padding:12px; line-height:26px; font-size:14px }
+    .gateway button { float:right; pointer-events:auto; padding:3px 6px }
+    output { color:var(--accent); font-variant-numeric:tabular-nums }
+  </style>
+</head>
+<body>
+  <main>
+    <nav>
+      <a href="/">← 演示首页</a>
+      <button id="undo">撤销</button>
+      <button id="redo">重做</button>
+      <button id="fit">适应画布</button>
+      <button id="viewSource">查看源码</button>
+    </nav>
+    <h1>嵌套容器</h1>
+    <p>展开网关查看服务详情，观察数据层和连线的位置。拖动外框可整体移动，成员位置由容器管理。</p>
+    <section>
+      <label>服务排列 <select id="direction"><option value="row">横向</option><option value="column">纵向</option></select></label>
+      <label>主轴长度 <input id="extent" type="range" min="180" max="680" step="20"></label>
+      <label><input id="wrap" type="checkbox"> 换行</label>
+      <label>间距 <input id="gap" type="range" min="0" max="48"></label>
+      <label>主轴 <select id="justify"><option>start</option><option>center</option><option>end</option><option>space-between</option></select></label>
+      <label>交叉轴 <select id="align"><option>start</option><option>center</option><option>end</option></select></label>
+      <button id="reverse">反转顺序</button>
+      <button id="collapse">折叠系统</button>
+    </section>
+    <div id="stage"></div>
+    <output id="metrics"></output>
+  </main>
+  <script type="module" src="/demo/pages/containers.js"></script>
+</body>
+</html>

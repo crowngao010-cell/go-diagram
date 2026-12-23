@@ -1,5 +1,5 @@
 import type { DiagramData, GroupData, LinkData, NodeData } from './types'
-import { computeGroupBounds } from './group'
+import { computeGroupBounds, groupDescendants } from './group'
 
 export type VisibleGraph = {
   nodes: NodeData[]
@@ -61,6 +61,19 @@ export function collapsedNode(group: GroupData, bounds: { x: number; y: number; 
  * 无折叠组合时直接返回原数组引用，保证旧行为完全一致。
  */
 export function displayData(data: DiagramData): DiagramData {
+  const parents = data.groups?.filter(g => g.container && (g.collapsed || g.hidden ||
+    data.layers?.some(layer => layer.id === g.layer && layer.visible === false)))
+  if (parents?.length) {
+    const descendants = new Set<string>()
+    const expanded = new Map<string, GroupData>()
+    for (const parent of parents) {
+      const ids = groupDescendants(data, parent.id)
+      ids.forEach(id => descendants.add(id))
+      const members = data.groups!.filter(g => ids.includes(g.id)).flatMap(g => g.nodes)
+      expanded.set(parent.id, { ...parent, nodes: [...parent.nodes, ...members] })
+    }
+    data = { ...data, groups: data.groups!.filter(g => !descendants.has(g.id)).map(g => expanded.get(g.id) ?? g) }
+  }
   if (!data.layers?.length && !data.nodes.some(n => n.hidden) && !data.links.some(l => l.hidden) &&
       !data.groups?.some(g => g.hidden)) return data
   const layers = new Map(data.layers?.map(layer => [layer.id, layer]))
@@ -138,7 +151,7 @@ export function layoutFrame(data: DiagramData, source: Map<string, {x:number; y:
     }
   })
   const groups = data.groups?.map(group => ({
-    ...group, bounds: computeGroupBounds({ ...data, nodes }, group)
+    ...group, bounds: group.container ? group.bounds : computeGroupBounds({ ...data, nodes }, group)
   }))
   return { ...data, nodes, groups }
 }

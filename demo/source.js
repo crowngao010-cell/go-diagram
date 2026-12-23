@@ -74,6 +74,14 @@ export const PAGE_SOURCES = {
     { path: 'src/layout/simple.ts', label: '基础布局', note: 'Grid / Circular / Tree' },
     { path: 'src/layout/Layout.ts', label: '布局导出', note: '布局模块统一出口' }
   ],
+  containers: [
+    { path: 'demo/pages/containers.js', label: '容器演示', note: '排版与交互' },
+    { path: 'src/model/container.ts', label: '容器布局', note: '测量与排列' },
+    { path: 'src/model/group.ts', label: '组合', note: '成员与边界' },
+    { path: 'src/model/visible.ts', label: '可见图', note: '折叠与映射' },
+    { path: 'src/core/DiagramViewModel.ts', label: '视图模型', note: '成员约束' },
+    { path: 'tests/containers.test.ts', label: '测试', note: '布局回归' }
+  ],
   routing: [
     { path: 'demo/pages/routing.js', label: '路由演示', note: 'v1.8 · demo/pages/routing.js' },
     { path: 'src/route/smart.ts', label: '智能路由', note: 'v1.8 · src/route/smart.ts' },

@@ -12,6 +12,7 @@ export type Bounds = { x: number; y: number; width: number; height: number }
  * - 布局 / 加载后会调用 refreshGroups 重新贴合成员位置。
  */
 export type GroupData<T = unknown> = {
+  container?: import('./container').ContainerLayout
   data?: T
   type?: string
   layer?: string
@@ -86,10 +87,10 @@ export function clampNodeToBounds(node: NodeData, bounds: Bounds, x: number, y: 
 export function refreshGroups(data: DiagramData, recompute = false): void {
   if (!data.groups) data.groups = []
   const nodeIds = new Set(data.nodes.map(node => node.id))
-  data.groups = data.groups.filter(group => group.nodes.some(id => nodeIds.has(id)))
+  data.groups = data.groups.filter(group => group.container || group.nodes.some(id => nodeIds.has(id)))
   for (const group of data.groups) {
     group.nodes = group.nodes.filter(id => nodeIds.has(id))
-    if (recompute || !group.bounds) group.bounds = computeGroupBounds(data, group)
+    if ((recompute && !group.container) || !group.bounds) group.bounds = computeGroupBounds(data, group)
   }
 }
 

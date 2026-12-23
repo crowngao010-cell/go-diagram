@@ -1,3 +1,4 @@
+import './containers.test'
 import './smart.test'
 import './precision.test'
 import './spatial.test'

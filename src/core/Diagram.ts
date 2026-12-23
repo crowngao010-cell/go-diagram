@@ -1,3 +1,4 @@
+import type { ContainerLayout } from '../model/container'
 import { resolveConnection } from '../model/connections'
 import { linkRoute } from '../view/linkRenderer'
 import { nodeCenter } from '../view/geometry'
@@ -768,7 +769,9 @@ export class Diagram<N = unknown, L = unknown> {
 
     /** 当前全部节点的世界坐标包围盒（overview / 自动布局使用）。 */
     worldBounds(): Bounds {
-        const nodes = this.data.nodes
+        const frames = (this.data.groups ?? []).flatMap(g => g.container && g.bounds
+            ? [{ ...g.bounds, y: g.bounds.y - 32, height: g.bounds.height + 32 }] : [])
+        const nodes = [...this.data.nodes, ...frames]
         if (!nodes.length) return { x: 0, y: 0, width: 1, height: 1 }
         const minX = Math.min(...nodes.map(node => node.x))
         const minY = Math.min(...nodes.map(node => node.y))
@@ -850,6 +853,18 @@ export class Diagram<N = unknown, L = unknown> {
     get groups(): GroupData[] { return this.vm.groups }
 
     getGroupBounds(id: string): Bounds | undefined { return this.vm.getGroupBounds(id) }
+
+    setContainerLayout(id: string, layout: ContainerLayout) {
+        const group = this.vm.getGroup(id)
+        if (!group) throw Error('Unknown group: ' + id)
+        if (!this.vm.allowed('editable', id) || !this.vm.allowed('groupable', id)) return false
+        this.transaction('container.layout', () => this.vm.updateGroup(id, { container: layout }))
+        return true
+    }
+
+    reorderContainer(id: string, order: string[]) {
+        return this.transaction('container.order', () => this.vm.reorderContainer(id, order))
+    }
 
     addGroup(group: GroupData): GroupData { return this.vm.addGroup(group) }
     removeGroup(id: string) { this.vm.removeGroup(id) }

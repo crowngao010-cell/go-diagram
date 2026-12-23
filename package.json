@@ -1,6 +1,6 @@
 {
     "name": "go-diagram",
-    "version": "1.8.0",
+    "version": "1.9.0",
     "type": "module",
     "license": "MIT",
     "description": "基于 TypeScript、MVVM 与 SVG 的可扩展交互式图编辑器",
@@ -25,6 +25,7 @@
         "docs/v1.6.md",
         "docs/v1.7.md",
         "docs/v1.8.md",
+        "docs/v1.9.md",
         "upgrades",
         "README.md"
     ],

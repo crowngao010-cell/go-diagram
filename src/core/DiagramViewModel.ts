@@ -1,3 +1,4 @@
+import { reflowContainers, ContainerLayout } from '../model/container'
 import { Permissions } from '../model/base'
 import { assertValidDiagram } from './schema'
 import { ConnectionValidator, validConnection } from '../model/ports'
@@ -47,6 +48,7 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     super()
     this.data = structuredClone(data)
     refreshGroups(this.data)
+    reflowContainers(this.data)
     this.history.reset(this.data)
     // 数据对象会在 undo / load 时被替换，绑定实时取值让手势中的历史统计保持准确
     this.history.bind(() => this.data)
@@ -137,6 +139,9 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
   addGroup(group: GroupData) {
     if (!this.allowed('groupable')) throw new Error('Grouping disabled')
     if (this.getGroup(group.id)) throw new Error(`Group already exists: ${group.id}`)
+    if (group.container || this.groups.some(g => g.container)) {
+      assertValidDiagram({ ...this.data, groups: [...this.groups, group] })
+    }
     this.snapshot()
     const copy = structuredClone(group)
     if (!this.data.groups) this.data.groups = []
@@ -187,6 +192,7 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     const group = this.getGroup(id)
     if (!group) return
     if (group.nodes.some(member => !this.allowed('resizable', member))) return
+    if (group.container) return
     const old = this.getGroupBounds(id)
     if (!old || old.width <= 0 || old.height <= 0) return
     this.snapshot()
@@ -328,9 +334,19 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
   private queued: Array<() => void> = []
   private dirty = false
 
-  allowed(action: keyof Permissions, id?: string, unlocking = false) {
+  allowed(action: keyof Permissions, id?: string, unlocking = false, movingGroup = false) {
     const element = id ? this.getNode(id) ?? this.getLink(id) ?? this.getGroup(id) : undefined
     const parents = id ? this.groups.filter(g => g.nodes.includes(id)) : []
+    for (const g of [...parents, ...this.groups.filter(g => g.id === id && g.container)]) {
+      let cursor: GroupData | undefined = g
+      while (cursor?.container && cursor.parent) {
+        const parent = this.getGroup(cursor.parent)
+        if (!parent || parents.includes(parent)) break
+        parents.push(parent)
+        cursor = parent
+      }
+    }
+    if (!movingGroup && action === 'movable' && parents.some(g => g.container)) return false
     const items = [element, ...parents].flatMap(item => item
       ? [item, this.data.layers?.find(layer => layer.id === item.layer)] : [])
     return [{ permissions: this.permissions, locked: false }, ...items].every(item =>
@@ -371,6 +387,7 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
       const modified = this.dirty
       this.dirty = false
       if (modified) {
+        if (!record) reflowContainers(this.data)
         if (record) this.history.record(before)
         else this.history.rebase(before, this.data)
         this.publishChanges()
@@ -405,9 +422,27 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     return true
   }
 
+  reorderContainer(id: string, order: string[]) {
+    const group = this.getGroup(id)
+    if (!group?.container) throw Error('Unknown container: ' + id)
+    if (!this.allowed('editable', id) || !this.allowed('groupable', id)) return false
+    const members = new Set(group.nodes)
+    if (order.length !== members.size || new Set(order).size !== members.size || order.some(n => !members.has(n))) {
+      throw Error('Expected a permutation of container members')
+    }
+    if (order.every((n, i) => n === group.nodes[i])) return false
+    this.snapshot()
+    group.nodes = order.slice()
+    this.changed()
+    return true
+  }
+
   updateGroup(id: string, changes: Partial<GroupData>) {
     const group = this.getGroup(id)
     if (!group || !this.allowed('editable', id)) return
+    if ('container' in changes || group.container) {
+      assertValidDiagram({ ...this.data, groups: this.groups.map(g => g === group ? { ...g, ...changes, id } : g) })
+    }
     if ('nodes' in changes || 'parent' in changes) throw new Error('Use group membership methods')
     this.snapshot()
     Object.assign(group, structuredClone(changes), { id })
@@ -565,11 +600,11 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
     if (!group || (delta.x === 0 && delta.y === 0)) return
     const groupIds = [id, ...groupDescendants(this.data, id)]
     const memberIds = [...new Set(groupIds.flatMap(gid => this.getGroup(gid)?.nodes ?? []))]
-    if (memberIds.some(member => !this.allowed('movable', member))) return
+    if (memberIds.some(member => !this.allowed('movable', member, false, true))) return
     const nodes = memberIds
       .map(nodeId => this.getNode(nodeId))
       .filter((n): n is NodeData => !!n)
-    if (!nodes.length) return
+    if (!nodes.length && !group.container) return
     this.snapshot()
     for (const node of nodes) {
       node.x += delta.x
@@ -766,6 +801,7 @@ export class DiagramViewModel extends EventBus<DiagramEvents> {
   renderVersion = 0
 
   private publishChanges() {
+    if (reflowContainers(this.data)) this.fullRefresh = true
     this.renderVersion++
     const previous = this.changedNodes
     this.changedNodes = this.fullRefresh ? undefined : [...this.touched.values()]
