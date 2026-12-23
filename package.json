@@ -18,6 +18,7 @@
     "publishConfig": { "registry": "https://registry.npmjs.org/", "access": "public" },
     "files": [
         "dist",
+        "PROJECT_POSITIONING.md",
         "docs/v1.3.md",
         "docs/v1.4.md",
         "docs/v1.5.md",

@@ -2,25 +2,26 @@
 
 # go-diagram
 
-[v1.6 升级日志](upgrades/1.6.0.md) · [大图与组件测量 API](docs/v1.6.md) · [万节点演示](pages/scale.html)
-
-[v1.5 升级日志](upgrades/1.5.0.md) · [组件节点 API](docs/v1.5.md) · [混合组件示例](pages/components.html)
-
-[v1.4 升级日志](upgrades/1.4.0.md) · [业务数据与声明式视图](docs/v1.4.md) · [服务监控演示](pages/business.html)
-
-[v1.3 升级日志](upgrades/1.3.0.md) · [运行时 API](docs/v1.3.md) · [双画布演示](pages/runtime.html)
-
-[在 npm 上查看 go-diagram](https://www.npmjs.com/package/go-diagram)
-
 **基于 TypeScript、MVVM 和 SVG 的可扩展交互式图编辑器基础库**
 
 不依赖任何运行时框架 · 数据与视图分离 · 布局算法可插拔 · 10 套统一注册表
+
+[项目定位](PROJECT_POSITIONING.md) · [npm 包](https://www.npmjs.com/package/go-diagram) · [版本导航](#版本导航) · [演示站](#演示站按功能分类) · [目录](#目录)
 
 </div>
 
 | 版本 | 技术栈 | 测试 | 运行时依赖 | 默认主题 |
 |:---:|:---:|:---:|:---:|:---:|
 | **v1.6.0** | TypeScript · SVG | **259 / 259 PASS** | **0** | 浅色（可切换） |
+
+## 版本导航
+
+| 版本 | 技术文档 | 演示示例 | 升级日志 |
+|:---:|:---|:---|:---:|
+| **v1.6** | [大图与组件测量](docs/v1.6.md) | [万节点平移](pages/scale.html) | [v1.6.0](upgrades/1.6.0.md) |
+| **v1.5** | [组件节点](docs/v1.5.md) | [混合组件节点](pages/components.html) | [v1.5.0](upgrades/1.5.0.md) |
+| **v1.4** | [业务数据与声明式视图](docs/v1.4.md) | [服务监控与编辑](pages/business.html) | [v1.4.0](upgrades/1.4.0.md) |
+| **v1.3** | [响应式运行时](docs/v1.3.md) | [响应式双画布](pages/runtime.html) | [v1.3.0](upgrades/1.3.0.md) |
 
 > [!NOTE]
 > **v1.0 已完成**：工程化地基（schema 校验 / 增量历史 / 测试体系）、渲染与规模化（增量渲染 / 视口裁剪 / 连线路由 / 主题）、交互与可达性（PointerEvent / 对齐 / 键盘 / 导出增强）、生态与插件化（统一 `Registry<T>` / 插件机制 / 渲染器与工具注册 / React · Vue 适配）。
