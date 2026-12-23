@@ -1,4 +1,5 @@
 import type { DiagramContext } from '../runtime/context'
+import { routers } from '../route/Route'
 import { prepareScene, bounds } from './scene'
 import { overlaps } from './spatial'
 import { layoutFrame } from '../model/visible'
@@ -84,6 +85,7 @@ function viewportBounds(offset: Point, scale: number, svg: SVGSVGElement, buffer
 export class DiagramRenderer {
     private scene?: ReturnType<typeof prepareScene>
     private sceneVersion = -1
+    private obstacleVersion = 0
     private definition = ''
 
     invalidateScene() { this.scene = undefined }
@@ -202,7 +204,8 @@ export class DiagramRenderer {
         const reused = stable && this.sceneVersion === this.vm.renderVersion && !!this.scene
         if (!reused) {
             const projected = this.context?.project?.(data) ?? data
-            this.scene = prepareScene(projected)
+            this.obstacleVersion++
+            this.scene = prepareScene(projected, routers.default)
             this.sceneVersion = stable ? this.vm.renderVersion : -1
         }
         const scene = this.scene!
@@ -357,7 +360,8 @@ export class DiagramRenderer {
                 link, from: from.x, fromY: from.y, fromW: from.width, fromH: from.height, fromShape: from.shape, ports: [from.ports, to.ports, from.angle, to.angle],
                 to: to.x, toY: to.y, toW: to.width, toH: to.height, toShape: to.shape,
                 selected: this.vm.selectedLinks.has(link.id), theme: ctx.theme,
-                crossings: ctx.crossings.get(link.id), obstacles: link.route === 'avoid' ? ctx.obstacles : ctx.obstacles.length
+                crossings: ctx.crossings.get(link.id), route: link.route ?? routers.default,
+                obstacles: ['avoid', 'smart'].includes(link.route ?? routers.default) ? this.obstacleVersion : ctx.obstacles.length
             })
             const cached = this.linkVisuals.get(link.id)
             let visual: LinkVisual

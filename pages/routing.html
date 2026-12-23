@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>智能连线与端口 · go-diagram</title>
+  <link rel="stylesheet" href="/demo/demo.css">
+  <style>
+    body { display:block; overflow:auto }
+    main { max-width:1200px; margin:auto; padding:22px }
+    nav, section { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+    nav a { color:var(--accent); margin-right:auto }
+    article { display:grid; grid-template-columns:minmax(0,1fr) 244px; gap:14px; margin:16px 0 }
+    aside, section, #stage { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:14px }
+    #stage { min-height:440px; overflow:hidden; padding:0 }
+    aside { display:flex; flex-direction:column; gap:14px }
+    label { display:grid; gap:6px }
+    output { color:var(--accent); font-weight:bold }
+    p, small { line-height:1.8; color:var(--muted) }
+    pre { font-size:12px; white-space:pre-wrap; margin:0 }
+    @media(max-width:800px){article{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="/">← 演示站</a><a href="/docs/v1.8.md">API 指南</a><button id="viewSource">查看源码</button></nav>
+  <h1>智能连线与端口</h1>
+  <p>拖动灰色障碍物观察绕行。固定折点后可拖动手柄编辑，双击线段添加折点，按住 Alt 点击折点删除。恢复自动后重新计算路径。</p>
+  <section>
+    <button id="connect" class="primary">自动连接</button><button id="clear">清空连线</button>
+    <button id="freeze">固定折点</button><button id="simplify">精简折点</button><button id="reset">恢复自动</button>
+    <button id="block">模拟阻塞</button><button id="undo">撤销</button><button id="redo">重做</button>
+    <button id="fit">适应画布</button><button id="restart">重置示例</button>
+  </section>
+  <article>
+    <div id="stage"></div>
+    <aside>
+      <strong>路径检查器</strong>
+      <label>路由模式<select id="mode"><option value="smart">智能正交</option><option value="avoid">自动绕行</option><option value="orthogonal">普通正交</option></select></label>
+      <label>避障间距 <output id="clearanceValue"></output><input id="clearance" type="range" min="0" max="40" value="12"></label>
+      <label>转弯代价 <output id="penaltyValue"></output><input id="penalty" type="range" min="0" max="100" value="24"></label>
+      <output id="state"></output>
+      <pre id="path"></pre>
+      <small>绿色为数据端口，橙色为不兼容的媒体端口。连续自动连接两次，查看主端口满载后的备用路径。</small>
+    </aside>
+  </article>
+  <output aria-live="polite" id="message"></output>
+</main>
+<script type="module" src="/demo/pages/routing.js"></script>
+</body>
+</html>

@@ -14,7 +14,7 @@ export function bounds(node: NodeData) {
   return { x: node.x + (width - w) / 2, y: node.y + (height - h) / 2, width: w, height: h }
 }
 
-export function prepareScene(input: DiagramData) {
+export function prepareScene(input: DiagramData, defaultRoute = 'straight') {
   const data = displayData(input)
   const graph = visibleGraph(data)
   const nodes = new Map(graph.nodes.map(node => [node.id, node]))
@@ -41,7 +41,11 @@ export function prepareScene(input: DiagramData) {
       right = Math.max(right, p.x)
       bottom = Math.max(bottom, p.y)
     }
-    return { x, y, width: right - x, height: bottom - y }
+    // 覆盖智能路由的完整搜索窗口，避免端点离屏时漏画绕行段。
+    const clearance = link.routeOptions?.clearance ?? 12
+    const margin = !link.points?.length && (link.route ?? defaultRoute) === 'smart' &&
+      Number.isFinite(clearance) && clearance >= 0 ? 256 + clearance : 0
+    return { x: x - margin, y: y - margin, width: right - x + 2 * margin, height: bottom - y + 2 * margin }
   }
 
   return {

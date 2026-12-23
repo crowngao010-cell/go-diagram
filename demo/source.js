@@ -74,6 +74,14 @@ export const PAGE_SOURCES = {
     { path: 'src/layout/simple.ts', label: '基础布局', note: 'Grid / Circular / Tree' },
     { path: 'src/layout/Layout.ts', label: '布局导出', note: '布局模块统一出口' }
   ],
+  routing: [
+    { path: 'demo/pages/routing.js', label: '路由演示', note: 'v1.8 · demo/pages/routing.js' },
+    { path: 'src/route/smart.ts', label: '智能路由', note: 'v1.8 · src/route/smart.ts' },
+    { path: 'src/model/connections.ts', label: '端口匹配', note: 'v1.8 · src/model/connections.ts' },
+    { path: 'src/model/ports.ts', label: '连接校验', note: 'v1.8 · src/model/ports.ts' },
+    { path: 'src/view/linkRenderer.ts', label: '连线渲染', note: 'v1.8 · src/view/linkRenderer.ts' },
+    { path: 'src/core/editing.ts', label: '折点编辑', note: 'v1.8 · src/core/editing.ts' },
+  ],
   editing: [
     { path: 'demo/pages/editing.js', label: '排版示例', note: 'v1.7 · demo/pages/editing.js' },
     { path: 'src/editing/commands.ts', label: '排版命令', note: 'v1.7 · src/editing/commands.ts' },

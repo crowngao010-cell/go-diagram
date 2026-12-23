@@ -1,3 +1,7 @@
+import { resolveConnection } from '../model/connections'
+import { linkRoute } from '../view/linkRenderer'
+import { nodeCenter } from '../view/geometry'
+import { simplifyPath } from '../route/smart'
 import { planEdit, EditCommand, EditResult, SizeMode, Distribution } from '../editing/commands'
 import { bounds } from '../view/scene'
 import { ComponentLayer, NodeComponent } from '../view/components'
@@ -392,7 +396,9 @@ export class Diagram<N = unknown, L = unknown> {
             copySelected: () => { this.clipboard = this.vm.copySelection() },
             cutSelected: () => { this.clipboard = this.vm.cutSelection() },
             paste: () => this.vm.paste(this.clipboard),
-            canLink: (from, to) => this.vm.canConnect({ id: '', from, to }),
+            canLink: (from, to) => this.autoPorts
+                ? !!this.resolveLink({ id: '', from, to })
+                : this.vm.canConnect({ id: '', from, to }),
             addLink: (from, to) => this.addLink({ id: `go-link-${++this.linkSeq}`, from, to, arrow: 'end' }),
             nodeAt: (clientX, clientY) => {
                 const element = document.elementFromPoint(clientX, clientY) as Element | null
@@ -553,7 +559,50 @@ export class Diagram<N = unknown, L = unknown> {
     toJSON() { return this.vm.toJSON() }
     addNode(node: NodeData) { this.vm.addNode(node) }
     updateNode(id: string, changes: Partial<NodeData>) { this.vm.updateNode(id, changes) }
-    addLink(link: LinkData) { this.vm.addLink(link) }
+    get autoPorts() { return this.options?.autoPorts ?? false }
+
+    resolveLink(link: LinkData<L>) {
+        if (!this.vm.allowed('linkable', link.from) || !this.vm.allowed('linkable', link.to)) return undefined
+        return resolveConnection(this.data, link, this.vm.validator)
+    }
+
+    connect(link: LinkData<L>) {
+        const resolved = this.resolveLink(link)
+        if (!resolved) throw Error('No compatible ports or connection denied')
+        this.vm.addLink(resolved)
+        return resolved
+    }
+
+    addLink(link: LinkData) {
+        if (this.autoPorts) this.connect(link as LinkData<L>)
+        else this.vm.addLink(link)
+    }
+
+    getLinkRoute(id: string) {
+        const link = this.vm.getLink(id)
+        if (!link) throw Error('Unknown link: ' + id)
+        const from = this.vm.getNode(link.from)!
+        const to = this.vm.getNode(link.to)!
+        const obstacles = this.vm.getVisibleGraph().nodes.map(bounds)
+        return structuredClone(linkRoute({ ...link, route: link.route ?? this.currentRoute },
+            from, to, nodeCenter(from), nodeCenter(to), obstacles))
+    }
+
+    editLinkPath(id: string, action: 'freeze' | 'reset' | 'simplify') {
+        const link = this.vm.getLink(id)
+        if (!link) throw Error('Unknown link: ' + id)
+        if (!this.vm.allowed('editable', id) || !this.vm.allowed('relinkable', id)) return false
+        let points: Point[] = []
+        if (action !== 'reset') {
+            if (action === 'simplify' && !link.points?.length) return false
+            const route = this.getLinkRoute(id)
+            if (route.kind === 'cubic' || route.fallback) return false
+            points = simplifyPath(route.points).slice(1, -1)
+        }
+        if (JSON.stringify(points) === JSON.stringify(link.points ?? [])) return false
+        this.vm.updateLink(id, { points })
+        return true
+    }
     removeNode(id: string) { this.vm.removeNode(id) }
     removeLink(id: string) { this.vm.removeLink(id) }
 
@@ -661,6 +710,7 @@ export class Diagram<N = unknown, L = unknown> {
     setRoute(name: string) {
         if (!routers.get(name)) throw new Error('Unknown route: ' + name)
         this.context.route = name
+        this.renderer?.invalidateScene()
         this.render()
     }
 
