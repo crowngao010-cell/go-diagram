@@ -2,7 +2,7 @@ import { releaseAll } from './release'
 import type { Diagram } from '../core/Diagram'
 import { themes } from '../theme/Theme'
 import { routers } from '../route/Route'
-import { renderers, ToolRegistry } from '../view/registry'
+import { renderers, tools, ToolRegistry } from '../view/registry'
 import { EventBus } from '../core/EventBus'
 import type { DiagramEvents, Selection } from '../core/DiagramViewModel'
 import type { NodeData, LinkData, DiagramData } from '../model/types'
@@ -53,7 +53,7 @@ export class DiagramContext extends EventBus<RuntimeEvents> {
   theme = themes.active.name
   route = routers.default
   renderer = renderers.active.name
-  tools = new ToolRegistry()
+  tools = new ToolRegistry(tools)
   private plugins = new Map<string, { plugin: DiagramPlugin; dispose?: () => void }>()
   private actions = new Map<string, () => void>()
 

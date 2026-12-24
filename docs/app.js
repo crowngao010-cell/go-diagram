@@ -117,7 +117,23 @@ el('docSidebar').addEventListener('click', event => {
   else collapsedGroups.delete(group.dataset.group)
   saveCollapsed()
 })
-el('navToggle')?.addEventListener('click', () => document.body.classList.toggle('nav-hidden'))
+el('navToggle').addEventListener('click', event => {
+  const hidden = document.body.classList.toggle('nav-hidden')
+  event.currentTarget.setAttribute('aria-expanded', String(!hidden))
+})
+
+const versions = el('versionsMenu')
+function closeOutside(event) {
+  if (versions.open && !versions.contains(event.target)) versions.open = false
+}
+document.addEventListener('click', closeOutside)
+document.addEventListener('focusin', closeOutside)
+versions.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && versions.open) {
+    versions.open = false
+    versions.querySelector('summary').focus()
+  }
+})
 
 function render(id) {
   const section = SECTIONS.find(s => s.id === id && !s.external) ?? SECTIONS[0]

@@ -1,3 +1,4 @@
+import { Diagram } from '../src/core/Diagram'
 import { suite, test, ok, eq, throws } from './harness'
 import { installPlugin, registryMap, registryNames } from '../src/core/registries'
 import { animations } from '../src/animation/Animation'
@@ -39,6 +40,34 @@ const data: DiagramData = {
 const before = () => Object.fromEntries(registryNames().map(name => [name, registryMap()[name].size]))
 
 suite('docs 示例插件', () => {
+  test('工具扩展包可在单个画布启用、卸载和重装', () => {
+    const first = new Diagram()
+    const other = new Diagram()
+    const name = 'pack:inspect'
+    for (let i = 0; i < 2; i++) {
+      const uninstall = installPlugin(toolPack)
+      try {
+        toolDemo.apply(first)
+        eq(first.context.tools.active?.name, name)
+        eq(other.context.tools.active, undefined)
+        const local = { name, label: '本地工具' }
+        const remove = other.registerTool(local)
+        other.setTool(name)
+        eq(other.context.tools.active, local)
+        other.setTool()
+        remove()
+        toolDemo.revert(first)
+        eq(first.context.tools.active, undefined)
+        eq(first.context.renderer, 'default')
+      } finally {
+        uninstall()
+      }
+      throws(() => first.setTool(name), 'Unknown tool')
+    }
+    first.destroy()
+    other.destroy()
+  })
+
   test('4 个示例插件结构合法且带 demo 元数据', () => {
     eq(PACKS.length, 4)
     for (const { plugin, demo, count } of PACKS) {

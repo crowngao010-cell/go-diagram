@@ -76,15 +76,25 @@ export type Tool = {
 
 export class ToolRegistry extends Registry<Tool> {
   private activeName?: string
+
+  constructor(private readonly shared?: ToolRegistry) {
+    super()
+  }
+
+  // 共享插件定义，当前工具与本地覆盖仍由各画布独立管理。
+  private resolve(name?: string): Tool | undefined {
+    return this.get(name) ?? this.shared?.get(name)
+  }
+
   register(tool: Tool): this { this.define(tool); return this }
   setActive(name?: string): Tool | undefined {
     if (!name) { this.activeName = undefined; return undefined }
-    const tool = this.get(name)
+    const tool = this.resolve(name)
     if (!tool) throw new Error(`Unknown tool: "${name}". 可用工具: ${this.names().join(', ')}`)
     this.activeName = name
     return tool
   }
-  get active(): Tool | undefined { return this.activeName ? this.get(this.activeName) : undefined }
+  get active(): Tool | undefined { return this.resolve(this.activeName) }
 }
 
 /** 全局渲染器与工具注册表（插件机制的扩展点）。 */
