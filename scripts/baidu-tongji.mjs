@@ -32,8 +32,8 @@ export function baiduTongjiPlugin(rawId) {
           children: `var _hmt = _hmt || [];
 (function() {
   var hm = document.createElement("script");
-  hm.src = "https://hm.baidu.com/hm.js?67052a4d71e0b3e50808acd81a29216e";
-  var s = document.getElementsByTagName("script")[0]; 
+  hm.src = "https://hm.baidu.com/hm.js?${siteId}";
+  var s = document.getElementsByTagName("script")[0];
   s.parentNode.insertBefore(hm, s);
 })();`
         }]
