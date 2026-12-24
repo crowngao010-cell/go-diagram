@@ -62,8 +62,16 @@ export default plugin
 export const demo = {
   registrations: [TOOL, RENDERER],
   apply(diagram) {
-    diagram.useRenderer(RENDERER)
+    const previousTool = diagram.context.tools.active?.name
+    const previousRenderer = diagram.context.renderer
     diagram.setTool(TOOL)
+    try {
+      diagram.useRenderer(RENDERER)
+    } catch (error) {
+      diagram.setTool(previousTool)
+      diagram.useRenderer(previousRenderer)
+      throw error
+    }
   },
   revert(diagram) {
     diagram.setTool()

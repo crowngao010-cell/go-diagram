@@ -31,7 +31,7 @@ const ICONS = {
  */
 export function createDemoPage(config) {
   const current = config.page
-  const nav = PAGES.map(p => `<a href="/pages/${p.id}.html" class="${p.id === current ? 'active' : ''}">${p.label}</a>`).join('')
+  const nav = PAGES.map(p => `<a href="${import.meta.env.BASE_URL}pages/${p.id}.html" class="${p.id === current ? 'active' : ''}">${p.label}</a>`).join('')
   const paletteHtml = config.palette ? `
     <div class="palette">
       <h3>预置节点 · 拖放到画布</h3>
@@ -43,7 +43,7 @@ export function createDemoPage(config) {
   document.body.innerHTML = `
     <div class="topbar">
       <span class="brand">go-diagram <small>${config.title}</small></span>
-      <span class="nav"><a href="/index.html">首页</a>${nav}<a href="/docs/index.html">插件文档</a></span>
+      <span class="nav"><a href="${import.meta.env.BASE_URL}index.html">首页</a>${nav}<a href="${import.meta.env.BASE_URL}docs/index.html">插件文档</a></span>
       <span class="spacer"></span>
       <label>主题 <select id="themeSelect">
         <option value="light">浅色</option><option value="dark">深色</option>

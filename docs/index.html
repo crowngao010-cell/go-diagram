@@ -8,36 +8,69 @@
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
-  <div class="doc-topbar">
-    <span class="brand">go-diagram <small>插件文档</small></span>
-    <button id="navToggle" class="nav-toggle" title="显示 / 隐藏左侧菜单" aria-label="显示或隐藏左侧菜单">菜单</button>
-    <a href="/pages/production.html">生产场景</a>
-    <a href="/pages/containers.html">嵌套容器</a>
-    <a href="/pages/routing.html">智能连线</a>
-    <a href="/docs/v1.8.md">v1.8 API</a>
-    <a href="/pages/editing.html">精准排版</a>
-    <a href="/docs/v1.7.md">v1.7 API</a>
-    <a href="/pages/scale.html">万节点</a>
-    <a href="/docs/v1.6.md">v1.6 API</a>
-    <a href="/pages/components.html">组件节点</a>
-    <a href="/docs/v1.5.md">v1.5 API</a>
-    <a href="/pages/business.html">监控示例</a>
-    <a href="/docs/v1.4.md">v1.4 API</a>
-    <a href="/docs/v1.3.md">v1.3 API</a>
-    <a href="/pages/runtime.html">双画布</a>
-    <a href="/index.html">演示站</a>
-    <a href="/docs/playground.html">插件演练场</a>
-    <span class="spacer"></span>
+  <header class="doc-topbar guide-bar">
+    <a class="brand" href="/index.html">
+      <img src="/go-diagram.svg" width="32" height="32" alt="">go-diagram
+    </a>
+    <nav aria-label="文档导航">
+      <a href="/docs/index.html" aria-current="page">插件文档</a>
+      <details id="versionsMenu">
+        <summary>版本示例</summary>
+        <div class="version-panel">
+          <strong>版本示例与 API</strong>
+          <ul>
+            <li>
+              <a href="/pages/production.html"><span>v2.0</span>生产场景</a>
+              <a href="/docs/v2.0.md" aria-label="v2.0 API 文档">API ↗</a>
+            </li>
+            <li>
+              <a href="/pages/containers.html"><span>v1.9</span>嵌套容器</a>
+              <a href="/docs/v1.9.md" aria-label="v1.9 API 文档">API ↗</a>
+            </li>
+            <li>
+              <a href="/pages/routing.html"><span>v1.8</span>智能连线</a>
+              <a href="/docs/v1.8.md" aria-label="v1.8 API 文档">API ↗</a>
+            </li>
+            <li>
+              <a href="/pages/editing.html"><span>v1.7</span>精准排版</a>
+              <a href="/docs/v1.7.md" aria-label="v1.7 API 文档">API ↗</a>
+            </li>
+            <li>
+              <a href="/pages/scale.html"><span>v1.6</span>万节点</a>
+              <a href="/docs/v1.6.md" aria-label="v1.6 API 文档">API ↗</a>
+            </li>
+            <li>
+              <a href="/pages/components.html"><span>v1.5</span>组件节点</a>
+              <a href="/docs/v1.5.md" aria-label="v1.5 API 文档">API ↗</a>
+            </li>
+            <li>
+              <a href="/pages/business.html"><span>v1.4</span>监控示例</a>
+              <a href="/docs/v1.4.md" aria-label="v1.4 API 文档">API ↗</a>
+            </li>
+            <li>
+              <a href="/pages/runtime.html"><span>v1.3</span>双画布</a>
+              <a href="/docs/v1.3.md" aria-label="v1.3 API 文档">API ↗</a>
+            </li>
+          </ul>
+        </div>
+      </details>
+      <a href="/docs/playground.html">插件演练场</a>
+      <a href="/index.html">演示站</a>
+    </nav>
+    <button id="navToggle" class="nav-toggle" aria-controls="docSidebar" aria-expanded="true">目录</button>
     <div class="doc-search">
-      <input type="search" id="docSearch" placeholder="搜索插件文档…" autocomplete="off" aria-label="搜索文档">
+      <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
+      </svg>
+      <input type="search" id="docSearch" placeholder="搜索插件文档" autocomplete="off" aria-label="搜索文档">
       <div class="doc-search-results" id="searchResults" hidden></div>
     </div>
-    <button id="viewSource" title="查看文档站与插件机制源码">查看源码</button>
-    <label>主题 <select id="themeSelect">
+    <select id="themeSelect" aria-label="主题">
       <option value="light">浅色</option><option value="dark">深色</option>
       <option value="high-contrast">高对比度</option><option value="ocean">海洋</option>
-    </select></label>
-  </div>
+    </select>
+    <button id="viewSource" title="查看文档站与插件机制源码"><span aria-hidden="true">&lt;/&gt;</span> 查看源码</button>
+  </header>
   <div class="doc-layout">
     <aside class="doc-sidebar" id="docSidebar"></aside>
     <main class="doc-main" id="docMain"></main>

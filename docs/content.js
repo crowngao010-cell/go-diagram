@@ -6,12 +6,103 @@
 
 export const GROUPS = [
   { label: '入门', items: ['overview', 'quickstart'] },
-  { label: 'API 参考', items: ['api', 'registries'] },
+  { label: 'API 参考', items: ['api', 'core-api', 'registries'] },
   { label: '插件实战', items: ['authoring', 'cookbook', 'best-practices'] },
   { label: '演练场', items: ['playground'] }
 ]
 
 export const SECTIONS = [
+  {
+    id: 'core-api', group: 'API 参考', title: 'Diagram API 详解',
+    lead: '按功能查阅 Diagram、ViewModel、数据迁移、布局、导出和运行时辅助 API。每个条目均对应当前 v2.0 RC 的公开实现。',
+    blocks: [
+      { type: 'h', text: '阅读方式' },
+      { type: 'p', text: '示例默认使用 TypeScript。参数中的 `?` 表示可选，返回值中的 `void` 表示只产生状态或事件变化。直接修改 `diagram.data` 适合只读观察；业务修改建议使用下方命令，以获得校验、历史和事件支持。' },
+      { type: 'h', text: '创建与生命周期' },
+      { type: 'table', head: ['API', '签名', '功能'], rows: [
+        ['`createDiagram`', '`createDiagram(options?): Diagram`', '校验数据并创建画布实例；可配置容器、组件、权限、历史、视口和插件。'],
+        ['`mount`', '`mount(container): this`', '挂载 SVG 和交互监听。已挂载时会先解除旧挂载。'],
+        ['`unmount`', '`unmount(): void`', '移除 SVG、组件层、手势、观察器和动画，保留数据与历史。'],
+        ['`destroy`', '`destroy(): void`', '释放插件、订阅、组件和所有资源。重复调用安全。'],
+        ['`batch`', '`batch(fn, { history?, source? }): T`', '合并一组同步更新，统一提交一次变更。'],
+        ['`use` / `unuse`', '`use(plugin): this` / `unuse(name): void`', '安装或卸载实例插件。']
+      ] },
+      { type: 'code', lang: 'ts', code: `const diagram = createDiagram({
+  container: '#diagram',
+  data: { nodes: [], links: [] },
+  history: { enabled: true, limit: 100 },
+  viewport: { zoom: 1, autoFit: true }
+})
+
+diagram.batch(() => {
+  diagram.addNode({ id: 'api', x: 40, y: 40, text: 'API' })
+}, { source: 'editor' })` },
+      { type: 'h', text: '节点、连线与组合' },
+      { type: 'table', head: ['API', '功能'], rows: [
+        ['`node(id)` / `link(id)` / `group(id)`', '取得实时代理对象；读取属性会参与响应式更新。'],
+        ['`addNode` / `updateNode` / `removeNode`', '新增、修改或删除节点。修改会校验权限并进入历史。'],
+        ['`addLink` / `updateLink` / `removeLink`', '管理连线及 route、points、arrow、label 等字段。'],
+        ['`addGroup` / `updateGroup` / `removeGroup`', '管理普通组合和 v1.9 容器组合。'],
+        ['`connect` / `resolveLink`', '按端口方向和连接校验器创建或预检连线。'],
+        ['`setGroupCollapsed` / `translateGroup`', '折叠组合并映射连线，或整体移动组合。']
+      ] },
+      { type: 'code', lang: 'ts', code: `diagram.addNode({ id: 'db', x: 320, y: 40, text: '数据库' })
+diagram.connect({ id: 'query', from: 'api', to: 'db', arrow: 'end' })
+diagram.setGroupCollapsed('services', true)
+diagram.updateNode('db', { fill: '#0f766e', width: 180 })` },
+      { type: 'h', text: '选择、历史与剪贴板' },
+      { type: 'table', head: ['API', '功能'], rows: [
+        ['`selectNode` / `selectLink` / `selectAll`', '修改选择状态，支持 additive 多选。'],
+        ['`selection`', '返回当前选择的节点和连线 ID。'],
+        ['`undo` / `redo`', '撤销或重做一条历史变更，支持冲突检测。'],
+        ['`copy` / `cut` / `paste`', '复制选中数据，粘贴时自动生成不重复 ID。'],
+        ['`historySize` / `futureSize` / `historyStats`', '读取历史数量、重做数量和增量存储统计。']
+      ] },
+      { type: 'code', lang: 'ts', code: `diagram.selectAll()
+diagram.copy()
+diagram.paste()
+diagram.undo()
+console.log(diagram.historyStats.bytes)` },
+      { type: 'h', text: '视口与坐标' },
+      { type: 'table', head: ['API', '功能'], rows: [
+        ['`fit`', '把图内容适配到当前 SVG 视口。'],
+        ['`resetView`', '恢复初始缩放和平移。'],
+        ['`zoomBy` / `setView`', '按倍数缩放，或设置 scale 与 offset。'],
+        ['`clientToWorld`', '把浏览器屏幕坐标转换为世界坐标。'],
+        ['`worldBounds`', '取得节点、组合和连线的世界包围盒。'],
+        ['`onViewChange`', '监听视口变化，返回取消订阅函数。']
+      ] },
+      { type: 'code', lang: 'ts', code: `diagram.fit()
+diagram.zoomBy(1.2)
+const point = diagram.clientToWorld({ x: event.clientX, y: event.clientY })
+const stop = diagram.onViewChange(view => console.log(view.scale, view.offset))` },
+      { type: 'h', text: '布局与导出' },
+      { type: 'table', head: ['API', '功能'], rows: [
+        ['`layout` / `applyLayout`', '执行 Tree、Grid、Circular、ForceDirected、Layered 等布局，可启用过渡动画。'],
+        ['`setContainerLayout` / `reorderContainer`', '设置 v1.9 容器布局和成员顺序。'],
+        ['`toJSON` / `downloadJSON`', '序列化或下载图数据。'],
+        ['`toSVG` / `exportPNG` / `exportPDF`', '导出当前画布内容。'],
+        ['`load` / `loadFromURL`', '校验后加载数据；失败时保留当前画布。']
+      ] },
+      { type: 'code', lang: 'ts', code: `diagram.layout('layered', { direction: 'down' })
+const svg = diagram.toSVG()
+await diagram.loadFromURL('/data/workflow.json', { fit: true })` },
+      { type: 'h', text: '事件与外部数据' },
+      { type: 'table', head: ['API', '功能'], rows: [
+        ['`on(event, listener)`', '监听 mounted、data:changed、node:updated、selection:changed、history:undo、render:after 等事件。'],
+        ['`watch(read, callback)`', '监听响应式业务字段变化。'],
+        ['`observeChanges(source, listener)`', '过滤同 source 的变更，避免外部回写循环。'],
+        ['`commitFields`', '按 store.revision 进行乐观字段提交，过期字段触发 fields:conflict。'],
+        ['`previewMigration`', '预检旧 JSON 并返回迁移后的独立数据副本。']
+      ] },
+      { type: 'code', lang: 'ts', code: `const base = diagram.store.revision.value
+const stop = diagram.observeChanges('monitor', change => sync(change))
+const result = diagram.commitFields('api', { cpu: 42 }, base, 'monitor')
+if (!result.ok) console.warn(result.conflicts)
+stop()` },
+      { type: 'note', text: 'API 参考以当前源码和类型声明为准。需要框架适配时，使用 `defineNodeComponent`、`createVueNode` 或 `createReactNode`，框架依赖不会进入核心模型。' }
+    ]
+  },
   {
     id: 'overview', group: '入门', title: '插件体系概览',
     lead: 'go-diagram v1.0 把所有可扩展能力收敛到 10 套注册表，插件机制在此基础上提供一次安装、按需注入、可撤销的扩展方式。',
@@ -114,6 +205,46 @@ uninstall()` },
     id: 'api', group: 'API 参考', title: '核心 API',
     lead: '插件机制位于 `src/core/registries.ts` 与 `src/core/Registry.ts`，全部从包入口 `src/index.ts` 导出。',
     blocks: [
+      { type: 'h', text: 'Diagram 创建与生命周期' },
+      { type: 'code', lang: 'ts', code: `import { createDiagram } from 'go-diagram'
+
+const diagram = createDiagram({
+  container: '#diagram',
+  data: { nodes: [], links: [] },
+  viewport: { zoom: 1, autoFit: true },
+  history: { enabled: true, limit: 100 }
+})
+
+diagram.mount('#diagram')       // 可重复挂载
+diagram.batch(() => { /* 合并一次变更 */ })
+diagram.unmount()               // 释放 DOM 监听，保留模型
+diagram.destroy()               // 释放全部资源，重复调用安全` },
+      { type: 'table', head: ['API', '说明'], rows: [
+        ['`createDiagram(options)`', '创建图实例并校验初始数据；可选 container、components、plugins、permissions、viewport 和 history'],
+        ['`mount(container)` / `unmount()`', '挂载或解除 SVG 视图。unmount 不清除数据和历史'],
+        ['`destroy()`', '卸载插件、组件、观察器、动画和事件监听。销毁后再次调用会安全返回'],
+        ['`on(event, listener)` / `watch(read, callback)`', '订阅运行时事件或响应式字段；返回取消订阅函数'],
+        ['`batch(fn, options)`', '把多次字段更新合并为一次变更。支持 `source` 和 `history: false`']
+      ] },
+      { type: 'h', text: '节点、连线与视图操作' },
+      { type: 'table', head: ['类别', 'API'], rows: [
+        ['数据', '`node(id)`、`link(id)`、`group(id)`、`updateNode()`、`updateLink()`、`addNode()`、`removeNode()`'],
+        ['连接', '`connect()`、`resolveLink()`、`setConnectionValidator()`、`getLinkRoute()`'],
+        ['视图', '`fit()`、`resetView()`、`zoomBy()`、`setView()`、`clientToWorld()`、`worldBounds()`、`onViewChange()`'],
+        ['编辑', '`undo()`、`redo()`、`copy()`、`paste()`、`layout()`、`align()`、`distribute()`'],
+        ['导出', '`toJSON()`、`toSVG()`、`exportPNG()`、`exportPDF()`、`downloadJSON()`']
+      ] },
+      { type: 'h', text: 'v2.0 数据迁移与外部更新' },
+      { type: 'code', lang: 'ts', code: `import { previewMigration } from 'go-diagram/core'
+
+const report = previewMigration(jsonText)
+if (report.ok) diagram.load(report.payload.data)
+else console.warn(report.issues)
+
+const base = diagram.store.revision.value
+const result = diagram.commitFields('service-a', { cpu: 42 }, base, 'monitor')
+const stop = diagram.observeChanges('monitor', change => sync(change))` },
+      { type: 'p', text: '`previewMigration` 返回独立副本，不改变当前画布。`commitFields` 检测字段版本冲突，过期写入会返回冲突字段并触发 `fields:conflict`。同一来源的变更不会再次通过 `observeChanges` 回传。' },
       { type: 'h', text: 'Plugin' },
       { type: 'table', head: ['字段', '类型', '说明'], rows: [
         ['`name`', '`string`', '插件唯一名称（必填，用于日志与演练场展示）'],

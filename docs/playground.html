@@ -7,20 +7,25 @@
   <link rel="stylesheet" href="/docs/docs.css">
 </head>
 <body>
-  <div class="doc-topbar">
-    <span class="brand">go-diagram <small>插件演练场</small></span>
-    <a href="/docs/index.html">插件文档</a>
-    <a href="/index.html">演示站</a>
+  <header class="doc-topbar guide-bar playground-bar">
+    <a class="brand" href="/index.html"><img src="/go-diagram.svg" width="32" height="32" alt="">go-diagram</a>
+    <nav aria-label="文档导航">
+      <a href="/docs/index.html">插件文档</a>
+      <a href="/docs/playground.html" aria-current="page">插件演练场</a>
+      <a href="/index.html">演示站</a>
+    </nav>
     <span class="spacer"></span>
-    <button id="installAll">安装全部</button>
-    <button id="uninstallAll">卸载全部</button>
-    <button id="resetDefault">恢复默认</button>
-    <button id="viewSource" title="查看演练场与示例插件源码">查看源码</button>
+    <div class="playground-actions" aria-label="演练场操作">
+      <button id="installAll" class="primary">安装全部</button>
+      <button id="uninstallAll">卸载全部</button>
+      <button id="resetDefault">恢复默认</button>
+    </div>
+    <button id="viewSource" title="查看演练场与示例插件源码"><span aria-hidden="true">&lt;/&gt;</span> 查看源码</button>
     <label>主题 <select id="themeSelect">
       <option value="light">浅色</option><option value="dark">深色</option>
       <option value="high-contrast">高对比度</option><option value="ocean">海洋</option>
     </select></label>
-  </div>
+  </header>
   <div class="pg-layout">
     <aside class="pg-side">
       <h3>示例插件（动态 import）</h3>

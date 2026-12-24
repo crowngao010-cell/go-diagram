@@ -83,7 +83,8 @@ async function install(name) {
   if (!meta || installed.has(name)) return
   let uninstallFn
   try {
-    const mod = await import(`/docs/plugins/${meta.file}`)
+    const modules = import.meta.glob('./plugins/*.js')
+    const mod = await modules[`./plugins/${meta.file}`]()
     const plugin = mod.default
     uninstallFn = installPlugin(plugin)
     mod.demo?.apply(diagram)
