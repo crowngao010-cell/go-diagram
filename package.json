@@ -70,7 +70,7 @@
         "prepublishOnly": "npm test && npm run test:unit",
         "build:pages": "vite build --config vite.pages.mjs",
         "preview:pages": "vite preview --config vite.pages.mjs",
-        "dev": "vite",
+        "dev": "vite --host 127.0.0.1 --port 5000",
         "test": "tsc --noEmit",
         "test:unit": "node scripts/run-tests.mjs",
         "bench:snap": "node scripts/run-tests.mjs tests/bench-snap.ts",
