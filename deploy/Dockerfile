@@ -9,7 +9,9 @@ COPY package.json yarn.lock .npmrc ./
 RUN yarn install --frozen-lockfile --non-interactive
 COPY . .
 ARG DEMO_BASE=root
-RUN DEMO_BASE="${DEMO_BASE}" npx vite build --config vite.pages.mjs \
+ARG BAIDU_TONGJI_ID=
+RUN DEMO_BASE="${DEMO_BASE}" BAIDU_TONGJI_ID="${BAIDU_TONGJI_ID}" \
+    npx vite build --config vite.pages.mjs \
     && test -f dist-pages/index.html
 
 FROM nginx:1.27-alpine

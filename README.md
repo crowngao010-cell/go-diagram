@@ -191,7 +191,7 @@ npm run build:pages                   # 默认 /go-diagram/ 子路径（GitHub P
 npm run serve:pages -- --port 8080    # 本地验收或轻量服务端托管
 ```
 
-`DEMO_BASE` 必须与服务器挂载路径一致，否则首页能打开但脚本、数据和「查看源码」会 404（直接在 `dist-pages` 里跑 live-server 看到空白页就是这个原因：默认产物带 `/go-diagram/` 前缀，改用上面的 `DEMO_BASE=root` 重建即可）。想直接拿到一个可上传的文件夹，执行 `npm run pack:demo`，产出 `release/go-diagram-demo/`（已按根路径构建，附 `DEPLOY.md`）与同名 zip。`deploy/` 下提供 `nginx.conf`、`nginx.subpath.conf`、`Dockerfile`、`docker-compose.yml`，完整的三种部署方式、CI 发布、验收清单与常见坑见 **[deploy/README.md](deploy/README.md)**。
+`DEMO_BASE` 必须与服务器挂载路径一致，否则首页能打开但脚本、数据和「查看源码」会 404（直接在 `dist-pages` 里跑 live-server 看到空白页就是这个原因：默认产物带 `/go-diagram/` 前缀，改用上面的 `DEMO_BASE=root` 重建即可）。想直接拿到一个可上传的文件夹，执行 `npm run pack:demo`，产出 `release/go-diagram-demo/`（已按根路径构建，附 `DEPLOY.md`）与同名 zip。`deploy/` 下提供 `nginx.conf`、`nginx.subpath.conf`、`Dockerfile`、`docker-compose.yml`，完整的三种部署方式、CI 发布、验收清单与常见坑见 **[deploy/README.md](deploy/README.md)**。接入百度统计只需在项目根 `.env.local` 填 `BAIDU_TONGJI_ID`（模板 `.env.example`），构建时会自动注入所有页面，详见 [部署指南第 10 节](deploy/README.md)。
 
 ## API 示例
 

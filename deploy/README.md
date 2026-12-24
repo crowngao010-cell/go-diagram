@@ -265,3 +265,33 @@ done
 ## 9. 接业务数据（可选扩展）
 
 演示站的「远程加载 / 保存 / 恢复默认」使用 `localStorage` 与 `data/*.json` 静态文件，不需要业务后端。若要接真实数据：把 `Diagram.loadFromURL()` 指向同域 API（如 `/api/diagrams/1`），在 Nginx 加一条 `location /api/ { proxy_pass ...; }` 即可；同域部署天然无 CORS 问题，跨域时记得给 API 加 `Access-Control-Allow-Origin`。
+
+## 10. 百度统计（可选）：代码与 ID 加在哪
+
+**不用改任何 HTML 文件**，统计代码由构建期插件统一注入到所有页面。
+
+| 项目 | 位置 |
+|---|---|
+| 填站点 ID | 项目根 `.env.local` 的 `BAIDU_TONGJI_ID=<32 位十六进制串>`（模板见 `.env.example`）；也可用命令行 / CI 环境变量，优先级更高 |
+| 注入逻辑 | `scripts/baidu-tongji.mjs`（Vite 插件，生成百度官方异步加载代码） |
+| 注册位置 | `vite.pages.mjs` 的 `plugins: [baiduTongjiPlugin(tongjiId), ...]`，ID 由 `loadEnv()` + `process.env` 读取 |
+| 产物里的位置 | 每个 HTML 入口的 `</head>` 前，共 19 个：首页、16 个演示页、文档站、演练场 |
+
+```bash
+cp .env.example .env.local        # 编辑填入 BAIDU_TONGJI_ID
+npm run build:pages               # 或 BAIDU_TONGJI_ID=xxx npm run build:pages
+# 交付包同理：BAIDU_TONGJI_ID=xxx npm run pack:demo
+grep -c hm.baidu.com dist-pages/index.html     # 应为 1；构建日志会打印「已启用百度统计」
+```
+
+各部署通道怎么传 ID：
+
+- **Nginx / 任意静态服务器**：不用改配置，代码已写进 HTML，重新上传产物即可。
+- **Docker**：`docker build --build-arg BAIDU_TONGJI_ID=xxx ...`；compose 用 `args.BAIDU_TONGJI_ID`（读 `deploy/.env` 或 shell 环境变量）。
+- **GitHub Pages**：仓库 Settings → Secrets 添加 `BAIDU_TONGJI_ID`，`.github/workflows/pages.yml` 已在构建步骤读取。
+
+注意：
+
+- 未配置或格式不是 32 位十六进制串时**完全不注入**第三方脚本（本地开发、默认交付包保持干净），格式校验也避免把任意内容拼进 HTML。
+- 注入发生在构建期：已经生成的 `dist-pages/`、`release/go-diagram-demo/` 需要重新构建 / 打包才会带上统计代码。
+- 统计脚本会请求 `https://hm.baidu.com`，访问者需能出网；部署后到百度统计后台做「代码安装检查」确认生效。

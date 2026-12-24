@@ -23,6 +23,8 @@ jobs:
       - uses: actions/configure-pages@v5
       - run: yarn install --frozen-lockfile --non-interactive
       - run: npm run build:pages
+        env:
+          BAIDU_TONGJI_ID: ${{ secrets.BAIDU_TONGJI_ID }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist-pages
