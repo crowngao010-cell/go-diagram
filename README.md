@@ -46,6 +46,7 @@
 | [演示站（按功能分类）](#演示站按功能分类) | [插件文档站](#插件文档站) |
 | [视图工具栏与 Overview](#视图工具栏与-overview) | [同心圆布局](#同心圆布局) |
 | [500 节点性能基准](#500-节点性能基准) | [当前已知限制](#当前已知限制) |
+| [演示站部署](#演示站部署) |  |
 
 ## 特性速览
 
@@ -176,6 +177,21 @@ yarn dev
 | `yarn gen:data` | 重新生成 100 / 500 / 1000 / 5000 节点基准数据 |
 | `yarn smoke:docs` | Chrome CDP 端到端校验插件文档站（需 9222 调试端口） |
 | `yarn icons:sync` | 从 icones.js.org / Iconify 同步默认图标集到 `public/data/iconify.json` |
+| `yarn build:pages` | 构建演示站静态产物到 `dist-pages/`（`DEMO_BASE` 控制挂载路径） |
+| `yarn serve:pages` | 零依赖静态服务器托管 `dist-pages/`，用于服务端部署或本地验收 |
+| `yarn pack:demo` | 一键打包出 `release/go-diagram-demo/` 与同名 zip，自包含、可直接静态部署 |
+
+## 演示站部署
+
+演示站是纯静态站点，无需后端进程或数据库。构建一次产物交给 Nginx / 任意静态服务器即可：
+
+```bash
+DEMO_BASE=root npm run build:pages   # 部署到域名根路径
+npm run build:pages                   # 默认 /go-diagram/ 子路径（GitHub Pages 同款）
+npm run serve:pages -- --port 8080    # 本地验收或轻量服务端托管
+```
+
+`DEMO_BASE` 必须与服务器挂载路径一致，否则首页能打开但脚本、数据和「查看源码」会 404（直接在 `dist-pages` 里跑 live-server 看到空白页就是这个原因：默认产物带 `/go-diagram/` 前缀，改用上面的 `DEMO_BASE=root` 重建即可）。想直接拿到一个可上传的文件夹，执行 `npm run pack:demo`，产出 `release/go-diagram-demo/`（已按根路径构建，附 `DEPLOY.md`）与同名 zip。`deploy/` 下提供 `nginx.conf`、`nginx.subpath.conf`、`Dockerfile`、`docker-compose.yml`，完整的三种部署方式、CI 发布、验收清单与常见坑见 **[deploy/README.md](deploy/README.md)**。
 
 ## API 示例
 

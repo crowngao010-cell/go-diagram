@@ -1,0 +1,14 @@
+services:
+  demo:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        # root = 根域名部署；改成 /go-diagram/ 时同步把 NGINX_CONF 换成 nginx.subpath.conf
+        DEMO_BASE: root
+        NGINX_CONF: deploy/nginx.conf
+    image: go-diagram-demo:local
+    container_name: go-diagram-demo
+    ports:
+      - "8080:80"
+    restart: unless-stopped

@@ -70,6 +70,8 @@
         "prepublishOnly": "npm test && npm run test:unit",
         "build:pages": "vite build --config vite.pages.mjs",
         "preview:pages": "vite preview --config vite.pages.mjs",
+        "serve:pages": "node scripts/serve-pages.mjs",
+        "pack:demo": "node scripts/pack-demo.mjs",
         "dev": "vite --host 127.0.0.1 --port 5000",
         "test": "tsc --noEmit",
         "test:unit": "node scripts/run-tests.mjs",

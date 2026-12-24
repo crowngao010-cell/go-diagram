@@ -1,0 +1,11 @@
+node_modules
+.git
+.github
+.workbuddy
+dist
+dist-pages
+.deploy-verify
+upgrades
+guidelines
+*.tgz
+*.log
