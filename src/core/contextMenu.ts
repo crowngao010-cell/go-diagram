@@ -10,6 +10,8 @@ export type ContextMenuProvider = (target: ContextTarget, selection: Selection) 
 
 export class ContextMenu {
   private element: HTMLDivElement
+  private onOutsideClick: (event: MouseEvent) => void
+  private onKeyDown: (event: KeyboardEvent) => void
 
   constructor(
     private container: HTMLElement,
@@ -27,6 +29,20 @@ export class ContextMenu {
     })
     this.element.addEventListener('contextmenu', event => event.preventDefault())
     this.container.appendChild(this.element)
+    this.onOutsideClick = event => {
+      const target = event.target as Node | null
+      if (target && !this.element.contains(target)) this.hide()
+    }
+    this.onKeyDown = event => {
+      if (event.key === 'Escape' && this.element.style.display !== 'none') {
+        event.preventDefault()
+        this.hide()
+      }
+    }
+    if (typeof document.addEventListener === 'function') {
+    document.addEventListener('click', this.onOutsideClick)
+      document.addEventListener('keydown', this.onKeyDown)
+    }
   }
 
   show(event: MouseEvent, target: ContextTarget, selection: Selection) {
@@ -78,6 +94,10 @@ export class ContextMenu {
   hide() { this.element.style.display = 'none' }
 
   destroy() {
+    if (typeof document.removeEventListener === 'function') {
+      document.removeEventListener('click', this.onOutsideClick)
+      document.removeEventListener('keydown', this.onKeyDown)
+    }
     this.element.remove()
   }
 }

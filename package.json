@@ -1,6 +1,6 @@
 {
     "name": "go-diagram",
-    "version": "2.0.0-rc.1",
+    "version": "2.0.0",
     "type": "module",
     "license": "MIT",
     "homepage": "https://github.com/crowngao010-cell/go-diagram#readme",
