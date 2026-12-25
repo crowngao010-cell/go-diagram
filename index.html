@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>go-diagram 演示站</title>
+  <title>go-diagram 示例库</title>
   <link rel="icon" type="image/svg+xml" href="/go-diagram.svg">
   <link rel="stylesheet" href="/demo/home.css">
 </head>
@@ -15,7 +15,7 @@
       <a class="wordmark" href="/"><img src="/go-diagram.svg" alt="" width="34" height="34">go-diagram</a>
       <a class="current" href="/">示例库</a>
       <a href="/docs/index.html">插件文档</a>
-      <a href="/docs/playground.html">插件演练场</a>
+      <a href="/docs/playground.html">插件示例</a>
       <select id="themeSelect" aria-label="主题">
         <option value="light">浅色</option>
         <option value="dark">深色</option>
@@ -146,7 +146,7 @@
     <details class="dev-notes">
       <summary>开发与测试命令</summary>
       <p>
-        <code>yarn dev</code> 启动演示站 <br />
+        <code>yarn dev</code> 启动示例库 <br />
         <code>yarn test</code> 检查类型<br />
         <code>yarn test:unit</code> 运行全部用例<br />
         <code>yarn bench</code> 测试 500 节点性能<br />
@@ -162,7 +162,7 @@
   <script type="module" src="/demo/home.js"></script>
   <script type="module">
     import { installSourceViewer } from '/demo/source.js'
-    installSourceViewer({ page: 'hub', title: '演示站首页' })
+    installSourceViewer({ page: 'hub', title: '示例库首页' })
     const key = 'go-diagram:demo:theme'
     const select = document.getElementById('themeSelect')
     const apply = (name, persist = true) => {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 一键把演示站打包成「可直接静态部署的文件夹」（默认再附一份 zip 便于上传）。
+ * 一键把示例库打包成「可直接静态部署的文件夹」（默认再附一份 zip 便于上传）。
  *
  *   npm run pack:demo
  *   node scripts/pack-demo.mjs --out release/my-demo --base /go-diagram/ --no-zip
@@ -61,14 +61,14 @@ const baseLabel = base === 'root' ? '/' : base
 const rootHint = base === 'root'
   ? '把它整体作为 Web 根目录即可。'
   : `把它整体放到 Web 根目录的 ${baseLabel} 下（访问 ${baseLabel}），不要改目录层级。`
-const deployNote = `# go-diagram 演示站 · 静态部署包
+const deployNote = `# go-diagram 示例库 · 静态部署包
 
 本文件夹是**自包含的静态站点**，没有后端、数据库或 SSR；${rootHint}
 构建基准路径 base = ${baseLabel}（产物内的绝对路径已按此写好，部署时不要改目录层级）。
 
 ## 目录内容
 
-- index.html / pages/*.html / docs/*.html —— 首页、16 个演示页、插件文档站与演练场
+- index.html / pages/*.html / docs/*.html —— 首页、16 个演示页、插件文档站与插件示例
 - assets/ —— 带内容 hash 的 JS 与 CSS
 - data/ —— 演示数据、基准数据、Iconify 本地图标集
 - sources/ —— 「查看源码」读取的原始文件副本

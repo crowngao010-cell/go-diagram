@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * 零依赖静态服务器：在没有 Nginx / 容器的机器上直接托管演示站产物。
+ * 零依赖静态服务器：在没有 Nginx / 容器的机器上直接托管示例库产物。
  *
  *   node scripts/serve-pages.mjs --root dist-pages --port 8080 --host 0.0.0.0
  *   node scripts/serve-pages.mjs --root dist-pages --base /go-diagram/   # 模拟子路径部署
  *   PORT=8080 DEMO_BASE=root node scripts/serve-pages.mjs                 # 也可用环境变量
  *
- * 只服务静态文件，不做 SPA fallback：演示站是多页站点，缺失路径应明确 404。
+ * 只服务静态文件，不做 SPA fallback：示例库是多页站点，缺失路径应明确 404。
  */
 import { createServer } from 'node:http'
 import { createReadStream } from 'node:fs'
@@ -72,7 +72,7 @@ const server = createServer(async (req, res) => {
     let pathname = decodeURIComponent(url.pathname)
     if (base !== '/') {
       if (!pathname.startsWith(base)) {
-        send(res, 404, `404 Not Found\n演示站挂载在 ${base}`)
+        send(res, 404, `404 Not Found\n示例库挂载在 ${base}`)
         return
       }
       pathname = '/' + pathname.slice(base.length)
@@ -110,7 +110,7 @@ const server = createServer(async (req, res) => {
 })
 
 server.listen(port, host, () => {
-  console.log(`go-diagram 演示站已启动: http://${host}:${port}${base}`)
+  console.log(`go-diagram 示例库已启动: http://${host}:${port}${base}`)
   console.log(`静态目录: ${rootDir}`)
   if (!explicitBase && base !== '/') {
     console.log(`挂载路径: ${base}（从产物 index.html 自动推断，可用 --base 覆盖）`)

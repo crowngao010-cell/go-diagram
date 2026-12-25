@@ -52,7 +52,7 @@
 | --- | --- |
 | `npm test` | TypeScript 严格类型检查 |
 | `npm run test:unit` | 单元测试与模拟 DOM 回归测试 |
-| `npm run dev` | 启动演示站，在浏览器中验证实际交互、视觉效果与源码入口 |
+| `npm run dev` | 启动示例库，在浏览器中验证实际交互、视觉效果与源码入口 |
 | `npm run build` | 构建 ESM、CommonJS、UMD 和类型声明 |
 | `npm pack --dry-run` | 检查发布包文件清单与体积 |
 

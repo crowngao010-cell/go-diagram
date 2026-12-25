@@ -8,7 +8,7 @@ import { baiduTongjiPlugin } from './scripts/baidu-tongji.mjs'
 const env = { ...loadEnv('production', process.cwd(), ''), ...process.env }
 const tongjiId = env.BAIDU_TONGJI_ID || ''
 
-// 演示站的部署基准路径。默认 /go-diagram/ 对应 GitHub Pages 仓库子路径；
+// 示例库的部署基准路径。默认 /go-diagram/ 对应 GitHub Pages 仓库子路径；
 // 部署到自有服务器根域名时用 DEMO_BASE=root（或 DEMO_BASE=/），其它子目录用 DEMO_BASE=/demo/ 等。
 const rawBase = process.env.DEMO_BASE || '/go-diagram/'
 const spec = rawBase === 'root' ? '/' : rawBase

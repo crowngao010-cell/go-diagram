@@ -1,4 +1,4 @@
-// 插件演练场：动态 import 示例插件 → installPlugin 安装 → demo.apply 应用 → 卸载时完整回滚
+// 插件示例：动态 import 示例插件 → installPlugin 安装 → demo.apply 应用 → 卸载时完整回滚
 import { Diagram, installPlugin, registryMap, registryNames } from '/src/index.ts'
 import { installSourceViewer } from '/demo/source.js'
 
@@ -130,7 +130,7 @@ el('resetDefault').addEventListener('click', () => {
   log('已恢复默认演示数据与视图')
 })
 
-// ---- 深浅主题（与演示站 / 文档站共享持久化 key） ----
+// ---- 深浅主题（与示例库 / 文档站共享持久化 key） ----
 const applyTheme = (name, persist = true) => {
   document.documentElement.dataset.theme = name === 'light' || name === 'ocean' ? 'light' : 'dark'
   el('themeSelect').value = name
@@ -139,10 +139,10 @@ const applyTheme = (name, persist = true) => {
 try { applyTheme(localStorage.getItem(THEME_KEY) || 'light', false) } catch { applyTheme('light', false) }
 el('themeSelect').addEventListener('change', event => applyTheme(event.target.value))
 
-// ---- 查看源码（复用演示站源码查看器，playground 页面清单） ----
-installSourceViewer({ page: 'playground', title: '插件演练场' })
+// ---- 查看源码（复用示例库源码查看器，playground 页面清单） ----
+installSourceViewer({ page: 'playground', title: '插件示例' })
 
 diagram.fit()
 renderPlugins()
 renderStats()
-log('演练场就绪：点击左侧「安装」体验插件机制')
+log('插件示例就绪：点击左侧「安装」体验插件机制')

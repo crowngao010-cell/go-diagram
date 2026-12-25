@@ -1,6 +1,6 @@
-# 演示站服务端部署指南
+# 示例库服务端部署指南
 
-演示站是**纯静态站点**：`index.html` + `pages/*.html` + `docs/*.html` + `assets/` + `data/` + `sources/`。
+示例库是**纯静态站点**：`index.html` + `pages/*.html` + `docs/*.html` + `assets/` + `data/` + `sources/`。
 没有 Node 后端、数据库或 SSR，也不需要服务端渲染。服务端要做的只有一件事：把构建产物当静态文件发出去，并保证 URL 前缀一致。
 
 ## 1. 先确定挂载路径
@@ -28,10 +28,10 @@ DEMO_BASE=root npm run build:pages     # 或 npm run build:pages
 
 ```
 dist-pages/
-├── index.html                 演示站首页
+├── index.html                 示例库首页
 ├── pages/*.html               16 个功能演示页
 ├── docs/index.html            插件文档站
-├── docs/playground.html       插件演练场
+├── docs/playground.html       插件示例
 ├── docs/v*.md                 各版本 API 文档（纯文本）
 ├── assets/*                   Vite 打包的 JS / CSS，文件名带 hash
 ├── data/*.json                演示数据、基准数据、Iconify 图标集
@@ -241,7 +241,7 @@ done
 
 1. 首页卡片能跳到 `/pages/*.html`，页面脚本与样式加载无 404；
 2. 任一演示页点「查看源码」，JavaScript / TypeScript 两类分组能读出代码（依赖 `sources/*.txt`）；
-3. 插件文档站与演练场能打开，左侧折叠菜单、侧栏 Markdown 链接正常；
+3. 插件文档站与插件示例能打开，左侧折叠菜单、侧栏 Markdown 链接正常；
 4. 图标初始化不报「Iconify 本地图标集不可用」（依赖 `data/iconify.json`）；
 5. `/not-exist` 返回 404 而不是首页。
 
@@ -264,7 +264,7 @@ done
 
 ## 9. 接业务数据（可选扩展）
 
-演示站的「远程加载 / 保存 / 恢复默认」使用 `localStorage` 与 `data/*.json` 静态文件，不需要业务后端。若要接真实数据：把 `Diagram.loadFromURL()` 指向同域 API（如 `/api/diagrams/1`），在 Nginx 加一条 `location /api/ { proxy_pass ...; }` 即可；同域部署天然无 CORS 问题，跨域时记得给 API 加 `Access-Control-Allow-Origin`。
+示例库的「远程加载 / 保存 / 恢复默认」使用 `localStorage` 与 `data/*.json` 静态文件，不需要业务后端。若要接真实数据：把 `Diagram.loadFromURL()` 指向同域 API（如 `/api/diagrams/1`），在 Nginx 加一条 `location /api/ { proxy_pass ...; }` 即可；同域部署天然无 CORS 问题，跨域时记得给 API 加 `Access-Control-Allow-Origin`。
 
 ## 10. 百度统计（可选）：代码与 ID 加在哪
 
@@ -275,7 +275,7 @@ done
 | 填站点 ID | 项目根 `.env.local` 的 `BAIDU_TONGJI_ID=<32 位十六进制串>`（模板见 `.env.example`）；也可用命令行 / CI 环境变量，优先级更高 |
 | 注入逻辑 | `scripts/baidu-tongji.mjs`（Vite 插件，生成百度官方异步加载代码） |
 | 注册位置 | `vite.pages.mjs` 的 `plugins: [baiduTongjiPlugin(tongjiId), ...]`，ID 由 `loadEnv()` + `process.env` 读取 |
-| 产物里的位置 | 每个 HTML 入口的 `</head>` 前，共 19 个：首页、16 个演示页、文档站、演练场 |
+| 产物里的位置 | 每个 HTML 入口的 `</head>` 前，共 19 个：首页、16 个演示页、文档站、插件示例 |
 
 ```bash
 cp .env.example .env.local        # 编辑填入 BAIDU_TONGJI_ID

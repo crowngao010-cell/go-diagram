@@ -1,9 +1,9 @@
 {
     "name": "go-diagram",
-    "version": "2.0.0",
+    "version": "2.1.0",
     "type": "module",
     "license": "MIT",
-    "homepage": "https://github.com/crowngao010-cell/go-diagram#readme",
+    "homepage": "http://go-diagram.arcdovion.cloud",
     "repository": {
         "type": "git",
         "url": "git+https://github.com/crowngao010-cell/go-diagram.git"

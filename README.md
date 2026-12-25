@@ -6,7 +6,7 @@
 
 不依赖任何运行时框架 · 数据与视图分离 · 布局算法可插拔 · 10 套统一注册表
 
-[项目定位](PROJECT_POSITIONING.md) · [npm 包](https://www.npmjs.com/package/go-diagram) · [版本导航](#版本导航) · [演示站](#演示站按功能分类) · [目录](#目录)
+[项目定位](PROJECT_POSITIONING.md) · [npm 包](https://www.npmjs.com/package/go-diagram) · [版本导航](#版本导航) · [示例库](#示例库按功能分类) · [目录](#目录)
 
 </div>
 
@@ -31,7 +31,7 @@
 > **v1.0 已完成**：工程化地基（schema 校验 / 增量历史 / 测试体系）、渲染与规模化（增量渲染 / 视口裁剪 / 连线路由 / 主题）、交互与可达性（PointerEvent / 对齐 / 键盘 / 导出增强）、生态与插件化（统一 `Registry<T>` / 插件机制 / 渲染器与工具注册 / React · Vue 适配）。
 
 > [!TIP]
-> **本轮新增**：组合展开 / 收起、同心圆布局、按功能拆分的多页面演示站、悬浮视图工具栏（放大 / 缩小 / 恢复 / 全屏）、Overview 鹰眼小窗口、深浅主题（默认浅色）、预置节点拖放编排流程、500 节点性能基准与交互自检；每个演示页都具备保存 / 加载 / 恢复默认基础功能。详见 [演示站](#演示站按功能分类) 与 [500 节点性能基准](#500-节点性能基准)。
+> **本轮新增**：组合展开 / 收起、同心圆布局、按功能拆分的多页面示例库、悬浮视图工具栏（放大 / 缩小 / 恢复 / 全屏）、Overview 鹰眼小窗口、深浅主题（默认浅色）、预置节点拖放编排流程、500 节点性能基准与交互自检；每个演示页都具备保存 / 加载 / 恢复默认基础功能。详见 [示例库](#示例库按功能分类) 与 [500 节点性能基准](#500-节点性能基准)。
 
 ## 目录
 
@@ -43,10 +43,10 @@
 | [自定义布局](#自定义布局) | [第三方节点图标库](#第三方节点图标库) |
 | [节点组合](#节点组合) | [远程加载与数据保存](#远程加载与数据保存) |
 | [目录结构](#目录结构) | [功能规划（路线图）](#功能规划路线图) |
-| [演示站（按功能分类）](#演示站按功能分类) | [插件文档站](#插件文档站) |
+| [示例库（按功能分类）](#示例库按功能分类) | [插件文档站](#插件文档站) |
 | [视图工具栏与 Overview](#视图工具栏与-overview) | [同心圆布局](#同心圆布局) |
 | [500 节点性能基准](#500-节点性能基准) | [当前已知限制](#当前已知限制) |
-| [演示站部署](#演示站部署) |  |
+| [示例库部署](#示例库部署) |  |
 
 ## 特性速览
 
@@ -57,7 +57,7 @@
 | 动画 | 21 种内置动画 · 连线数据流动 · 布局过渡 · 增删入场 / 出场 |
 | 编辑 | 框选 / 多选 · 建连校验 · 复制粘贴 · 撤销重做 · 参考线吸附 · 键盘 / ARIA |
 | 组合 | 嵌套组合 · 展开 / 收起 · 组内约束与布局 · 连线重映射 |
-| 生态 | 10 套 `Registry<T>` · `installPlugin()` · React / Vue 适配 · 插件文档站与演练场 |
+| 生态 | 10 套 `Registry<T>` · `installPlugin()` · React / Vue 适配 · 插件文档站与插件示例 |
 | 工程 | schema 校验与迁移 · 增量历史 · 306 条用例 · 500 节点基准 · SVG / PNG / PDF 导出 |
 
 ## 当前能力
@@ -89,13 +89,13 @@
 - **v0.6 渲染与规模化**：`DiagramRenderer` 增量渲染（按 id + signature diff 复用 DOM）、视口裁剪与 `RenderStats`、`routers` 4 种连线路由、4 款主题 token、`textWrap` 三模式与复杂内容自适应
 - **v0.7 交互与可达性**：PointerEvent 统一鼠标/触屏与双指缩放（已修复原型 getter 丢坐标问题）、网格吸附与参考线、包围盒相交框选、键盘方向键 / 焦点环 / ARIA、SVG·PNG·PDF 导出增强
 - **v1.0 生态**：统一 `Registry<T>` 基类覆盖 10 套注册表、`installPlugin()` / `createPlugin()` 插件机制、`renderers` / `tools` 自定义渲染器与工具、`createAdapter()` / `createReactComponent()` / `createVueComponent()` 框架适配
-- **插件文档站（本轮）**：`docs/index.html` 提供 7 章插件文档（核心 API、10 套注册表速查、完整插件实战、配方、最佳实践）与全文搜索 / 代码高亮，`docs/playground.html` 演练场可动态安装 / 卸载 4 个示例插件并实时查看注册表统计（详见 [插件文档站](#插件文档站)）
+- **插件文档站（本轮）**：`docs/index.html` 提供 7 章插件文档（核心 API、10 套注册表速查、完整插件实战、配方、最佳实践）与全文搜索 / 代码高亮，`docs/playground.html` 插件示例可动态安装 / 卸载 4 个示例插件并实时查看注册表统计（详见 [插件文档站](#插件文档站)）
 - **视图辅助（本轮）**：`zoomBy()` / `resetView()` / `onViewChange()` / `clientToWorld()` / `worldBounds()`，以及独立 `Overview` 鹰眼组件（缩略图 + 视口框 + 点击定位）
 
 ### 布局与演示
 
 - **布局层**：6 种内置可插拔布局（新增 `ConcentricLayout` 同心圆） —— `GridLayout`、`CircularLayout`、`TreeLayout`、`LayeredDigraphLayout`、`ForceDirectedLayout`；分层算法无递归，支持 DAG 与反馈环，`direction` 可切换横向/纵向；`GridLayout` 按列最大宽度 / 行最大高度统一网格并在单元格内居中，节点尺寸不一也不会重叠，可用 `columns` 指定列数。**自定义布局**：`layouts` 注册表支持函数 / Layout 对象 / `registerAs` 三种方式注册，`diagram.layout('名称')` 或 `applyLayout()` 按名称应用（详见 [自定义布局](#自定义布局)）
-- **演示站（本轮）**：`index.html` 为分类导航首页，`pages/*.html` 按功能拆成 7 个独立展示页，共享 `demo/kit.js` 提供的**保存 / 加载 / 恢复默认**、**视图工具栏**（放大 / 缩小 / 恢复 / 全屏 / 网格开关）、**画布背景网格**、**Overview 鹰眼**、**深浅主题（默认浅色，持久化）**与**查看源码**（按 JavaScript / TypeScript 两类分组浏览相关模块原始代码）；`dnd` 页支持左侧**预置节点拖放**创建节点与自动建连，`bench` 页加载 **500 节点基准数据**并实测耗时与交互自检（详见 [演示站](#演示站按功能分类)）
+- **示例库（本轮）**：`index.html` 为分类导航首页，`pages/*.html` 按功能拆成 7 个独立展示页，共享 `demo/kit.js` 提供的**保存 / 加载 / 恢复默认**、**视图工具栏**（放大 / 缩小 / 恢复 / 全屏 / 网格开关）、**画布背景网格**、**Overview 鹰眼**、**深浅主题（默认浅色，持久化）**与**查看源码**（按 JavaScript / TypeScript 两类分组浏览相关模块原始代码）；`dnd` 页支持左侧**预置节点拖放**创建节点与自动建连，`bench` 页加载 **500 节点基准数据**并实测耗时与交互自检（详见 [示例库](#示例库按功能分类)）
 - **原单页演示**：混合形状节点的研发部署流程图（含两个带进度条 / 徽章 / 可点击「部署」按钮的复杂服务器节点，以及一个内联 SVG 自定义图片节点），内置两个组合（研发阶段 / 服务集群），可切换 8 种布局（含螺旋 / 蛇形 / 深度同心圆三种自定义示例）、11 种连线线型、方向、连线动画、节点动画、入场/出场动画，并演示追加/删除节点；首屏默认加载 `public/data/iconify.json`（`yarn icons:sync` 同步自 icones.js.org）并把节点图标替换为 Iconify 图标，工具栏可切换 Iconify / 内置 / iconfont 三种图标源、跳转 icones.js.org 挑选图标、按名称在线加载任意图标、用节点模板生成图标节点；「远程加载 JSON / 保存数据 / 恢复保存 / 导出 JSON」四个按钮演示数据闭环，远程数据为 `public/data/testcase-flow.json`（9 节点 / 10 连线 / 3 组合 / 5 条模拟测试用例）；支持 `?layout=grid` 等查询参数直接指定初始布局
 
 ---
@@ -177,13 +177,13 @@ yarn dev
 | `yarn gen:data` | 重新生成 100 / 500 / 1000 / 5000 节点基准数据 |
 | `yarn smoke:docs` | Chrome CDP 端到端校验插件文档站（需 9222 调试端口） |
 | `yarn icons:sync` | 从 icones.js.org / Iconify 同步默认图标集到 `public/data/iconify.json` |
-| `yarn build:pages` | 构建演示站静态产物到 `dist-pages/`（`DEMO_BASE` 控制挂载路径） |
+| `yarn build:pages` | 构建示例库静态产物到 `dist-pages/`（`DEMO_BASE` 控制挂载路径） |
 | `yarn serve:pages` | 零依赖静态服务器托管 `dist-pages/`，用于服务端部署或本地验收 |
 | `yarn pack:demo` | 一键打包出 `release/go-diagram-demo/` 与同名 zip，自包含、可直接静态部署 |
 
-## 演示站部署
+## 示例库部署
 
-演示站是纯静态站点，无需后端进程或数据库。构建一次产物交给 Nginx / 任意静态服务器即可：
+示例库是纯静态站点，无需后端进程或数据库。构建一次产物交给 Nginx / 任意静态服务器即可：
 
 ```bash
 DEMO_BASE=root npm run build:pages   # 部署到域名根路径
@@ -588,16 +588,16 @@ src/
 ├── route/                      连线路由（straight / orthogonal / bezier / avoid / smart）
 ├── adapters/framework.ts       React / Vue 注入式适配封装
 └── index.ts                    统一导出
-index.html                      演示站导航首页
+index.html                      示例库导航首页
 pages/*.html                    7 个按功能分类的演示页
-demo/                           演示站共享样式、数据、预置节点、源码查看器（source.js + source.css）与各页脚本
-docs/                           插件文档站（7 章文档 + 演练场 + 4 个示例插件）
+demo/                           示例库共享样式、数据、预置节点、源码查看器（source.js + source.css）与各页脚本
+docs/                           插件文档站（7 章文档 + 插件示例 + 4 个示例插件）
 tests/                          306 条用例、DOM mock、测试数据与 500 节点基准脚本
 scripts/sync-icons.mjs          同步 icones.js.org 图标集到 public/data（yarn icons:sync）
 scripts/gen-test-data.mjs       确定性生成 100/500/1000/5000 节点基准数据
 scripts/run-tests.mjs           esbuild 打包测试入口后由 Node 执行
-scripts/smoke-pages.mjs         Chrome CDP 逐页校验演示站与交互自检
-scripts/smoke-docs.mjs          Chrome CDP 校验文档站与演练场
+scripts/smoke-pages.mjs         Chrome CDP 逐页校验示例库与交互自检
+scripts/smoke-docs.mjs          Chrome CDP 校验文档站与插件示例
 public/data/*.json              图标集、模拟用例、架构流程与基准数据
 package.json                    scripts 与 iconSources 默认配置
 ```
@@ -688,20 +688,20 @@ package.json                    scripts 与 iconSources 默认配置
 - [x] **插件机制**：`registryMap()` / `installPlugin()` / `createPlugin()`，插件可注入任意注册表并返回卸载函数
 - [x] **自定义渲染器与交互工具**：`renderers` / `tools` 注册表，`useRenderer()` / `registerTool()` / `setTool()`
 - [x] **React / Vue 适配封装**：`createAdapter()` / `createReactComponent(React)` / `createVueComponent(Vue)`，不引入 npm 依赖
-- [x] **文档与示例集**：本 README、`demo/` 多页面演示站、`docs/` 插件文档站与演练场、7 类可交互示例与 `public/data` 数据集
+- [x] **文档与示例集**：本 README、`demo/` 多页面示例库、`docs/` 插件文档站与插件示例、7 类可交互示例与 `public/data` 数据集
 
 ### 本轮新增：视图工具、同心圆、拖放编排、插件文档与 500 节点基准
 
 - [x] **组合展开 / 收起**：`setGroupCollapsed()` / `toggleGroup()` / `visibleGraph()`，双击组合标题或折叠卡片、右键菜单与演示页按钮三种入口；收起时缩为紧凑卡片并居中，展开恢复原外框与成员；折叠状态随快照保存
 - [x] **同心圆布局**：`ConcentricLayout`（注册名 `concentric`），`ringBy: depth | degree | group | even`、`spacing` / `maxPerRing` / `startAngle` / `center` / `sort`；环半径按节点数与尺寸自适应，相邻环错开半步；附 6 条单元测试与演示案例数据
-- [x] **多页面演示站**：`index.html` 导航 + `pages/{layouts,nodes,links,groups,dnd,data,bench}.html`，每页共享保存 / 加载 / 恢复默认、视图工具栏、Overview、深浅主题
+- [x] **多页面示例库**：`index.html` 导航 + `pages/{layouts,nodes,links,groups,dnd,data,bench}.html`，每页共享保存 / 加载 / 恢复默认、视图工具栏、Overview、深浅主题
 - [x] **视图工具栏**：悬浮胶囊（全屏 / 放大 / 缩小 / 恢复 / 网格开关），基于 `zoomBy()` / `fit()` / `requestFullscreen()` / `setGrid()`，见 [视图工具栏与 Overview](#视图工具栏与-overview)
 - [x] **画布背景网格**：`src/view/grid.ts` + `Diagram.setGrid()`，CSS 背景层随平移缩放同步、按 2 的幂做密度 LOD，主题 token 提供默认值，导出 SVG / PNG / PDF 保持一致，详见 [画布背景网格](#画布背景网格)
 - [x] **Overview 鹰眼**：`src/view/overview.ts` 独立组件，缩略节点 + 视口框 + 点击 / 拖动定位，`onViewChange()` 驱动一帧合并刷新
 - [x] **深浅主题**：默认浅色，`localStorage` 持久化，切换不改动数据
 - [x] **预置节点拖放编排**：`demo/presets.js` 7 种预置节点，HTML5 拖放创建节点、拖到已有节点自动建连
 - [x] **查看源码**：`demo/source.js` 按页列出 8–16 个相关源码文件，按 **JavaScript / TypeScript** 两类分组与筛选（第三类为样式与资源），`?raw` 读取原文、行号 + 语法高亮（TS 专属关键字）+ 复制 + 新窗口打开，10 个页面均已接入（66 个不同文件全部验证可读）
-- [x] **插件文档站**：`docs/` 下 7 章插件文档（概览 / 快速开始 / 核心 API / 注册表速查 / 完整插件 / 配方 / 最佳实践）、`docs/playground.html` 演练场与 4 个可动态安装的示例插件，见 [插件文档站](#插件文档站)
+- [x] **插件文档站**：`docs/` 下 7 章插件文档（概览 / 快速开始 / 核心 API / 注册表速查 / 完整插件 / 配方 / 最佳实践）、`docs/playground.html` 插件示例与 4 个可动态安装的示例插件，见 [插件文档站](#插件文档站)
 - [x] **500 节点基准**：`public/data/bench-500.json`（500 节点 / 549 连线 / 7 组合 / 6 条用例）、`tests/bench.ts` 10 项耗时阈值与交互手势自检，见 [500 节点性能基准](#500-节点性能基准)
 
 ### v1.1 — 生产可用性与交付闭环（规划中）
@@ -716,13 +716,13 @@ package.json                    scripts 与 iconSources 默认配置
 
 **B. 真实浏览器回归**（前置：A）
 
-- [ ] **冒烟升级为断言式 E2E**：`scripts/smoke-pages.mjs` / `smoke-docs.mjs` 从「打印状态」改为「统一 PASS / FAIL 计数 + 非零退出」，覆盖 7 个演示页、文档站 7 章、演练场装卸、3 种主题与窄屏尺寸矩阵
+- [ ] **冒烟升级为断言式 E2E**：`scripts/smoke-pages.mjs` / `smoke-docs.mjs` 从「打印状态」改为「统一 PASS / FAIL 计数 + 非零退出」，覆盖 7 个演示页、文档站 7 章、插件示例装卸、3 种主题与窄屏尺寸矩阵
 - [ ] **视觉回归基线**：关键页面截图基线 + 像素差异阈值，覆盖浅色 / 深色 / 高对比度、默认 Tree 布局与折叠卡片，拦截「样式改动误伤别的页面」
 - [ ] **零异常与资源回收**：每次导航断言 `window.__gdErrors` 为空；`Diagram.destroy()` 后事件监听、`Overview` 的 rAF 与视图监听全部清理，多实例切换无残留
 
 **C. 可观测性与诊断**（前置：B，诊断结论才有回归保障）
 
-- [ ] **`diagram.stats()`**：一处汇总 `renderStats` / `historyStats` / `view` / 十套注册表规模 / 当前布局与主题，供演示站诊断面板与业务埋点复用
+- [ ] **`diagram.stats()`**：一处汇总 `renderStats` / `historyStats` / `view` / 十套注册表规模 / 当前布局与主题，供示例库诊断面板与业务埋点复用
 - [ ] **事件流追踪**：`EventBus` 增加可选 trace 开关，按序记录 `changed` / `selectionChanged` / 视图变化与手势边界，定位「一次手势多条历史」「渲染抖动」类问题
 - [ ] **慢帧与错误定位**：`RenderStats` 增 `lastRenderMs` 与超阈值告警；`assertValidDiagram()` 报错带字段路径和节点 id，脏数据不再只给一句「格式异常」
 
@@ -746,13 +746,13 @@ package.json                    scripts 与 iconSources 默认配置
 | 方向 | 说明 | 依赖 |
 |---|---|---|
 | 协同编辑与实时同步 | 基于 `History` 增量补丁设计 CRDT / OT 同步协议，是 v1.1 的 `diagram.stats()` 与事件流追踪的自然延伸 | v1.1 C / D |
-| 插件版本与依赖声明 | `createPlugin()` 补 `version` / `requires` / 冲突检测，演练场支持远程插件源 | v1.0 插件机制 + v1.1 A |
+| 插件版本与依赖声明 | `createPlugin()` 补 `version` / `requires` / 冲突检测，插件示例支持远程插件源 | v1.0 插件机制 + v1.1 A |
 | 服务端渲染 / 无 DOM 输出 | 纯字符串 SVG 渲染器，供 Node 侧生成静态图 | v1.1 C |
 | 编辑精细化 | 连线端点拖拽重连、键盘建连、搜索定位、对齐 UI 面板 | v1.1 B |
 
 ---
 
-## 演示站（按功能分类）
+## 示例库（按功能分类）
 
 | 页面 | 内容 |
 |---|---|
@@ -768,7 +768,7 @@ package.json                    scripts 与 iconSources 默认配置
 
 ### 查看源码
 
-点击任意演示页（含首页、文档站、演练场）顶栏的「查看源码」，会弹出源码面板：左侧列出该页相关的 8–16 个文件，右侧显示带行号与语法高亮的原始代码，并支持**复制源码**、**新窗口打开**、↑/↓ 切换文件、Esc / 点击遮罩关闭。
+点击任意演示页（含首页、文档站、插件示例）顶栏的「查看源码」，会弹出源码面板：左侧**只列出当前组件示例涉及的 4–12 个源码文件**（`PAGE_SOURCES[page]`，不含通用框架 `demo/kit.js` / `demo/data.js` / `src/view/grid.ts` / `demo/demo.css` 与页面 HTML 骨架），右侧显示带行号与语法高亮的原始代码，并支持**复制源码**、**新窗口打开**、↑/↓ 切换文件、Esc / 点击遮罩关闭。
 
 **源码分为两种语言**：面板顶部「全部 / JavaScript / TypeScript」可切换，左侧清单按语言分组，每个文件带 `JS` / `TS` 角标，路径栏显示语言徽标与行数：
 
@@ -776,20 +776,20 @@ package.json                    scripts 与 iconSources 默认配置
 |---|---|---|
 | **JavaScript** | `.js` / `.mjs`（`demo/`、`docs/`、`scripts/`） | 页面脚本、演示数据、示例插件、文档站逻辑、工程脚本 |
 | **TypeScript** | `.ts` / `.tsx`（`src/`、`tests/`） | 核心模块、注册表、渲染器、布局、性能基准与测试用例 |
-| 样式与资源 | `.css` / `.html` / `.json` / `.md`（仅「全部」视图） | 共享样式、页面骨架、模拟数据、项目文档 |
+| 样式与资源 | `.css` / `.json` / `.md`（仅「全部」视图） | 文档站样式、示例数据、项目文档 |
 
-`langOf()` 按扩展名判定语言，`sourceFiles(page, lang)` / `sourceStats(page)` / `sourceGroups(page, lang)` 提供过滤、计数与分组；`highlightLines(source, lang)` 在 TypeScript 模式下额外高亮 `override` / `asserts` / `global` 等 TS 专属关键字。面板样式独立在 `demo/source.css`（含两类语言配色、深浅主题），由查看器统一注入，演示站与文档站共用。
+`langOf()` 按扩展名判定语言；弹窗使用 `exampleFiles(page, lang)` / `exampleStats(page)` / `exampleGroups(page, lang)` 只取当前组件示例的专属源码，`sourceFiles(page, lang)` / `sourceStats(page)` / `sourceGroups(page, lang)` 保留完整清单供构建产物拷贝 `sources/`；`highlightLines(source, lang)` 在 TypeScript 模式下额外高亮 `override` / `asserts` / `global` 等 TS 专属关键字。面板样式独立在 `demo/source.css`（含两类语言配色、深浅主题），由查看器统一注入，示例库与文档站共用。
 
 源码通过 Vite dev server 的 `?raw` 读取（自动剔除 inline sourceMappingURL 与 `export default` 包装），因此展示的是未经转换的原始文件；HTML / JSON / Markdown 直接取静态原文。文件清单定义在 `demo/source.js` 的 `PAGE_SOURCES`，查看器由 `installSourceViewer()` 统一安装并挂到演示页 `api.sourceViewer`（`open()` / `close()` / `setLang()` / `groups()` / `activeFile` / `activeLang`）。面板打开时会吞掉键盘事件，避免画布的 window 级监听（撤销 / 方向键移动 / 删除）被误触发。
 
 ## 插件文档站
 
-`docs/` 是插件机制的**可交互文档**，由 Vite 直接服务，与演示站共用主题与「查看源码」能力。
+`docs/` 是插件机制的**可交互文档**，由 Vite 直接服务，与示例库共用主题与「查看源码」能力。
 
 | 入口 | 内容 |
 |---|---|
-| `/docs/index.html` | 7 章文档：插件体系概览、快速开始、核心 API、10 套注册表速查、完整插件实战、常见配方、最佳实践与迁移；含 hash 路由、分组导航、全文搜索、代码块行号 / 语法高亮 / 复制 |
-| `/docs/playground.html` | 演练场：4 个示例插件可一键安装 / 卸载，实时显示 10 套注册表的条目数变化、画布效果与事件日志 |
+| `/docs/index.html` | 7 章文档：插件体系概览、快速开始、核心 API、10 套注册表速查、完整插件实战、常见配方、最佳实践与迁移；含 hash 路由、分组导航、全文搜索、代码块行号 / 语法高亮 / 复制。其中「Diagram API 详解」按 12 个小节讲解创建 / 节点 / 选择 / 视口 / 布局 / 事件 / 交互命令 / 主题渲染 / 快照导出 / 框架适配，并把示例库首页的 **16 个功能点**逐一列出，每个都配关键 API 与可运行的组件示例片段 |
+| `/docs/playground.html` | 插件示例：4 个示例插件可一键安装 / 卸载，实时显示 10 套注册表的条目数变化、画布效果与事件日志 |
 
 `docs/plugins/` 下 4 个示例插件都是独立 ESM 模块（默认导出 `createPlugin()` 结果，另导出 `demo.apply/revert`）：
 
@@ -800,7 +800,7 @@ package.json                    scripts 与 iconSources 默认配置
 | `layout-pack.js` | `layouts` + `routers` | 错落瀑布布局与正交折线路由 |
 | `tool-pack.js` | `tools` + `renderers` | 坐标探查工具与紧凑组合渲染器 |
 
-演练场通过 `import()` 动态加载插件 → `installPlugin()` 安装 → `demo.apply(diagram)` 应用；卸载时先 `demo.revert(diagram)` 切回内置名字，再调用 `installPlugin()` 返回的 dispose，注册表统计精确回到基线。文档内容源是 `docs/content.js` 的纯数据 blocks，新增章节只需追加一项并挂到 `GROUPS`；扩展方式见 `docs/README.md`。
+插件示例通过 `import()` 动态加载插件 → `installPlugin()` 安装 → `demo.apply(diagram)` 应用；卸载时先 `demo.revert(diagram)` 切回内置名字，再调用 `installPlugin()` 返回的 dispose，注册表统计精确回到基线。文档内容源是 `docs/content.js` 的纯数据 blocks，新增章节只需追加一项并挂到 `GROUPS`；`examples` 类型的 block 会由 `docs/app.js` 渲染成「功能点 → 组件示例」卡片网格（标题、关键 API、高亮代码片段、示例页入口），并自动纳入全文搜索索引；扩展方式见 `docs/README.md`。
 
 左侧导航按 `GROUPS` 分组：含品牌区、章节计数、几何图标与当前位置指示条，点击分组标题可折叠（状态持久化），切到分组内章节时自动展开；窄屏下顶栏「菜单」按钮可收起侧栏。
 
@@ -847,7 +847,7 @@ diagram.setGrid({})                                 // 清除实例覆盖，重�
 
 网格绘制在 SVG 根节点的 CSS 背景层（`linear-gradient` × 2），`background-size` 与 `background-position` 每帧跟随 `scale` / `offset` 更新，因此**与世界坐标同相位**、不进入 SVG 子元素树、不拦截指针、不增加增量渲染的 diff 负担。倍率始终是 2 的整数次幂，网格线不会与吸附网格错相。
 
-主题 token 提供默认（`light` / `dark` / `ocean` 默认开启，`high-contrast` 默认关闭），实例覆盖一旦设置即优先；`defs` 中常驻 `go-diagram-grid` pattern，`toSVG()` / `exportPNG()` / `exportPDF()` 按当前网格开关注入 `data-export-grid` 图层，导出的静态图与画布观感一致。演示站视图工具栏的网格按钮把选择写入 `go-diagram:demo:grid` 持久化。
+主题 token 提供默认（`light` / `dark` / `ocean` 默认开启，`high-contrast` 默认关闭），实例覆盖一旦设置即优先；`defs` 中常驻 `go-diagram-grid` pattern，`toSVG()` / `exportPNG()` / `exportPDF()` 按当前网格开关注入 `data-export-grid` 图层，导出的静态图与画布观感一致。示例库视图工具栏的网格按钮把选择写入 `go-diagram:demo:grid` 持久化。
 
 ## 同心圆布局
 
@@ -898,7 +898,7 @@ diagram.layout('concentric', { ringBy: 'group', maxPerRing: 8, startAngle: -Math
 
 <div align="center">
 
-[返回顶部](#go-diagram) · [特性速览](#特性速览) · [插件文档站](#插件文档站) · [演示站](#演示站按功能分类)
+[返回顶部](#go-diagram) · [特性速览](#特性速览) · [插件文档站](#插件文档站) · [示例库](#示例库按功能分类)
 
 </div>
 
