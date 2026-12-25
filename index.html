@@ -144,15 +144,30 @@
       </div>
     </section>
     <details class="dev-notes">
-      <summary>开发与测试命令</summary>
-      <p>
-        <code>yarn dev</code> 启动示例库 <br />
-        <code>yarn test</code> 检查类型<br />
-        <code>yarn test:unit</code> 运行全部用例<br />
-        <code>yarn bench</code> 测试 500 节点性能<br />
-      </p>
-      <p>画布 API 包括 zoomBy、resetView、fit、onViewChange、clientToWorld 和 worldBounds。<br />使用 Overview 添加鹰眼视图，使用
-        installPlugin 扩展编辑器。</p>
+      <summary>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m8 7-5 5 5 5M13 17h8" />
+        </svg>
+        <span class="dev-notes-title">
+          <strong>开发与测试命令</strong>
+          <small>本地启动、类型检查与性能测试</small>
+        </span>
+        <span class="dev-notes-action"><span>展开</span><span>收起</span></span>
+      </summary>
+      <div class="dev-notes-content">
+        <div class="dev-command-list">
+          <div class="dev-command"><span>启动示例库</span><code>yarn dev</code></div>
+          <div class="dev-command"><span>检查类型</span><code>yarn test</code></div>
+          <div class="dev-command"><span>运行全部用例</span><code>yarn test:unit</code></div>
+          <div class="dev-command"><span>测试 500 节点性能</span><code>yarn bench</code></div>
+        </div>
+        <p class="dev-api-note">
+          <strong>API 提示</strong>
+          画布支持 <code>zoomBy</code>、<code>resetView</code>、<code>fit</code>、<code>onViewChange</code>、
+          <code>clientToWorld</code> 和 <code>worldBounds</code>；可用 <code>Overview</code> 添加鹰眼视图，
+          并通过 <code>installPlugin</code> 扩展编辑器。
+        </p>
+      </div>
     </details>
     <footer>
       <a href="https://www.npmjs.com/package/go-diagram">go-diagram · npm ↗</a>
