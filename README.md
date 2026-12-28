@@ -12,16 +12,16 @@
 
 | 版本 | 技术栈 | 测试 | 运行时依赖 | 默认主题 |
 |:---:|:---:|:---:|:---:|:---:|
-| **v2.0.0-rc.1** | TypeScript · SVG | **306 / 306 PASS** | **0** | 浅色（可切换） |
+| **v2.1.0** | TypeScript · SVG | **308 / 308 PASS** | **0** | 浅色（可切换） |
 
 ## 版本导航
 
 | 版本 | 技术文档 | 演示示例 | 升级日志 |
 |:---:|:---|:---|:---:|
-| **v2.0 RC** | [模块与迁移](docs/v2.0.md) | [监控与编排](pages/production.html) | [2.0.0-rc.1](upgrades/2.0.0-rc.1.md) |
-| **v2.0** | [稳定 API](docs/v2.0.md) | [监控与编排](pages/production.html) | [2.0.0](upgrades/2.0.0.md) |
-| **v2.1** | [开发者工具规划](docs/roadmap-v2.0.md) | — | [2.1.0](upgrades/2.1.0.md) |
-| **v1.9** | [嵌套容器](docs/v1.9.md) | [弹性排版](pages/containers.html) | [v1.9.0](upgrades/1.9.0.md) |
+| **v2.1.0** | [开发者工具规划](docs/roadmap-v2.0.md) | — | [2.1.0](upgrades/2.1.0.md) |
+| **v2.0.0** | [稳定 API](docs/v2.0.md) | [监控与编排](pages/production.html) | [2.0.0](upgrades/2.0.0.md) |
+| **v2.0.0-rc.1** | [模块与迁移](docs/v2.0.md) | [监控与编排](pages/production.html) | [2.0.0-rc.1](upgrades/2.0.0-rc.1.md) |
+| **v1.9.0** | [嵌套容器](docs/v1.9.md) | [弹性排版](pages/containers.html) | [v1.9.0](upgrades/1.9.0.md) |
 | **v1.8** | [智能连线与端口](docs/v1.8.md) | [路由与路径编辑](pages/routing.html) | [v1.8.0](upgrades/1.8.0.md) |
 | **v1.7** | [精准排版](docs/v1.7.md) | [吸附与批量编辑](pages/editing.html) | [v1.7.0](upgrades/1.7.0.md) |
 | **v1.6** | [大图与组件测量](docs/v1.6.md) | [万节点平移](pages/scale.html) | [v1.6.0](upgrades/1.6.0.md) |
@@ -610,7 +610,7 @@ package.json                    scripts 与 iconSources 默认配置
 
 以下是按优先级排列的演进方向，版本号为规划目标，非承诺时间。已完成的项标记为 `[x]`，未开始的标记为 `[ ]`。
 
-> **下一版本**：[v2.0 内核模块化与 API 稳定](docs/roadmap-v2.0.md)（候选版验收中）。以下保留早期路线图，已交付能力请查阅版本导航。
+> **当前版本**：[v2.1.0 开发者工具规划](upgrades/2.1.0.md)。以下保留早期路线图，已交付能力请查阅版本导航。
 
 > **规划原则**：功能面已基本铺齐（表现力 / 编辑闭环 / 组合 / 数据闭环 / 第三方图标源），瓶颈从「能不能做」转为「能不能规模化、能不能被别人集成」。因此顺序是 **工程地基 → 渲染与规模化 → 交互精细化 → 生态**；每条给出可验证的验收标准，按依赖顺序落地，避免在没有回归保护的情况下继续堆功能。
 >
