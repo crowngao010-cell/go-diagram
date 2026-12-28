@@ -60,6 +60,8 @@
         "docs/v1.9.md",
         "docs/v2.0.md",
         "docs/roadmap-v2.0.md",
+        "upgrades/2.0.0.md",
+        "upgrades/2.1.0.md",
         "upgrades",
         "README.md"
     ],

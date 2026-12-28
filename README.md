@@ -19,6 +19,8 @@
 | 版本 | 技术文档 | 演示示例 | 升级日志 |
 |:---:|:---|:---|:---:|
 | **v2.0 RC** | [模块与迁移](docs/v2.0.md) | [监控与编排](pages/production.html) | [2.0.0-rc.1](upgrades/2.0.0-rc.1.md) |
+| **v2.0** | [稳定 API](docs/v2.0.md) | [监控与编排](pages/production.html) | [2.0.0](upgrades/2.0.0.md) |
+| **v2.1** | [开发者工具规划](docs/roadmap-v2.0.md) | — | [2.1.0](upgrades/2.1.0.md) |
 | **v1.9** | [嵌套容器](docs/v1.9.md) | [弹性排版](pages/containers.html) | [v1.9.0](upgrades/1.9.0.md) |
 | **v1.8** | [智能连线与端口](docs/v1.8.md) | [路由与路径编辑](pages/routing.html) | [v1.8.0](upgrades/1.8.0.md) |
 | **v1.7** | [精准排版](docs/v1.7.md) | [吸附与批量编辑](pages/editing.html) | [v1.7.0](upgrades/1.7.0.md) |
