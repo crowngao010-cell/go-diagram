@@ -5,7 +5,7 @@ const TOOL = 'pack:inspect'
 const RENDERER = 'pack:compact-group'
 const NS = 'http://www.w3.org/2000/svg'
 
-/** 通过自定义事件把工具命中通知给宿主（演练场监听），插件自身不依赖演示站。 */
+/** 通过自定义事件把工具命中通知给宿主（插件示例监听），插件自身不依赖示例库。 */
 function emit(detail) {
   if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
     window.dispatchEvent(new CustomEvent('go-diagram:plugin-event', { detail }))

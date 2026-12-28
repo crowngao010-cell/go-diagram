@@ -1,5 +1,5 @@
 // 示例插件 1：主题 + 连线数据流动动画
-// 结构：默认导出 plugin（可被 installPlugin 安装），另导出 demo 供演练场应用 / 还原效果
+// 结构：默认导出 plugin（可被 installPlugin 安装），另导出 demo 供插件示例应用 / 还原效果
 import { createPlugin, themes, animations } from '../../src/index.ts'
 
 const THEME = 'neon-dark'

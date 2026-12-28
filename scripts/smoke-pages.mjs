@@ -1,5 +1,5 @@
 /**
- * 演示站端到端冒烟检查（可选开发工具）。
+ * 示例库端到端冒烟检查（可选开发工具）。
  * 需要先启动 `vite` 与带调试端口的 Chrome：
  *   chrome --headless=new --remote-debugging-port=9222 --user-data-dir=/tmp/gd-cdp about:blank
  * 然后 `node scripts/smoke-pages.mjs`，输出各页 DOM 状态与运行时异常。

@@ -1,4 +1,4 @@
-// 演示站通用框架：导航、基础功能（保存 / 加载 / 恢复默认）、视图工具栏、Overview、主题、拖放面板
+// 示例库通用框架：导航、基础功能（保存 / 加载 / 恢复默认）、视图工具栏、Overview、主题、拖放面板
 import { Diagram, Overview, themes } from '/src/index.ts'
 import { palettes, findPreset } from './presets.js'
 import { installSourceViewer } from './source.js'
@@ -42,15 +42,16 @@ export function createDemoPage(config) {
 
   document.body.innerHTML = `
     <div class="topbar">
+      <a class="back-link" href="${import.meta.env.BASE_URL}index.html" title="返回示例库首页">← 返回</a>
       <span class="brand">go-diagram <small>${config.title}</small></span>
-      <span class="nav"><a href="${import.meta.env.BASE_URL}index.html">首页</a>${nav}<a href="${import.meta.env.BASE_URL}docs/index.html">插件文档</a></span>
+      <span class="nav">${nav}<a href="${import.meta.env.BASE_URL}docs/index.html">插件文档</a></span>
       <span class="spacer"></span>
       <label>主题 <select id="themeSelect">
         <option value="light">浅色</option><option value="dark">深色</option>
         <option value="high-contrast">高对比度</option><option value="ocean">海洋</option>
       </select></label>
       <span class="base-actions">
-        <button id="viewSource" title="查看本页及相关模块的源码">查看源码</button>
+        <button id="viewSource" title="查看当前组件示例涉及的源码">查看源码</button>
         <button id="saveData" class="primary">保存数据</button>
         <button id="loadData">加载数据</button>
         <button id="resetDefault">恢复默认</button>

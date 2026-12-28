@@ -1,4 +1,4 @@
-// 演示站源码查看器：按页面列出相关源码文件，通过 Vite ?raw 读取原文，带行号 / 高亮 / 复制 / 新窗口打开
+// 示例库源码查看器：按页面列出相关源码文件，通过 Vite ?raw 读取原文，带行号 / 高亮 / 复制 / 新窗口打开
 // 源码分两种语言：JavaScript（demo/ 与 docs/ 脚本、示例插件）与 TypeScript（src/ 核心模块、tests/ 用例）
 // 其余 CSS / HTML / JSON / Markdown 归为「样式与资源」，仅在「全部」视图里出现
 // 文件项：{ path: 站点根相对路径, label: 分类标签, note?: 说明, lang: javascript | typescript | asset }
@@ -7,12 +7,12 @@ const COMMON = [
   { path: 'demo/kit.js', label: '通用框架', note: '导航、基础功能、视图工具栏（含网格开关）、Overview、主题、右键菜单' },
   { path: 'demo/data.js', label: '演示数据', note: '共享演示数据与图标初始化' },
   { path: 'src/view/grid.ts', label: '画布网格', note: '背景网格配置、缩放 LOD 与 CSS 背景层绘制' },
-  { path: 'demo/demo.css', label: '样式', note: '演示站共享样式与深浅主题变量' }
+  { path: 'demo/demo.css', label: '样式', note: '示例库共享样式与深浅主题变量' }
 ]
 
 /** 两种源码语言 + 一类静态资源；short 用于文件列表角标。 */
 export const LANGUAGES = [
-  { id: 'javascript', label: 'JavaScript', short: 'JS', note: '演示站 / 文档站脚本、示例插件、工程脚本' },
+  { id: 'javascript', label: 'JavaScript', short: 'JS', note: '示例库 / 文档站脚本、示例插件、工程脚本' },
   { id: 'typescript', label: 'TypeScript', short: 'TS', note: 'src 核心模块与 tests 用例' },
   { id: 'asset', label: '样式与资源', short: '··', note: 'CSS / HTML / JSON / Markdown 静态文件' }
 ]
@@ -50,17 +50,17 @@ export const PAGE_SOURCES = {
     { path: 'src/core/Registry.ts', label: '注册表基类', note: 'Registry<T> 统一契约、内置项保护与 clearCustom' },
     { path: 'docs/content.js', label: '文档内容源', note: '7 章文档数据、搜索文本抽取' },
     { path: 'docs/app.js', label: '文档站逻辑', note: 'hash 路由、搜索、代码高亮、主题' },
-    { path: 'docs/playground.js', label: '演练场逻辑', note: '动态安装 / 卸载示例插件与注册表统计' },
+    { path: 'docs/playground.js', label: '插件示例逻辑', note: '动态安装 / 卸载示例插件与注册表统计' },
     { path: 'docs/plugins/neon-theme.js', label: '示例插件 · 主题', note: '注册主题与发光流动动画' },
     { path: 'docs/plugins/shape-pack.js', label: '示例插件 · 形状', note: '注册图标、节点模板与线型' },
     { path: 'docs/plugins/layout-pack.js', label: '示例插件 · 布局', note: '注册自定义布局与折线路由' },
     { path: 'docs/plugins/tool-pack.js', label: '示例插件 · 工具', note: '注册交互工具与组合渲染器' },
-    { path: 'docs/docs.css', label: '文档站样式', note: '排版、代码块、侧栏与演练场样式' },
+    { path: 'docs/docs.css', label: '文档站样式', note: '排版、代码块、侧栏与插件示例样式' },
     { path: 'docs/README.md', label: 'docs 说明', note: '文档站结构与扩展方式' },
     { path: 'tests/docsPlugins.test.ts', label: '插件测试', note: '示例插件安装 / 卸载与注册表效果断言' }
   ],
   playground: [
-    { path: 'docs/playground.js', label: '演练场逻辑', note: '动态安装 / 卸载示例插件与注册表统计' },
+    { path: 'docs/playground.js', label: '插件示例逻辑', note: '动态安装 / 卸载示例插件与注册表统计' },
     { path: 'docs/plugins/neon-theme.js', label: '示例插件 · 主题', note: '注册主题与发光流动动画' },
     { path: 'docs/plugins/shape-pack.js', label: '示例插件 · 形状', note: '注册图标、节点模板与线型' },
     { path: 'docs/plugins/layout-pack.js', label: '示例插件 · 布局', note: '注册自定义布局与折线路由' },
@@ -218,6 +218,31 @@ export function sourceGroups(page, lang = 'all') {
     .filter(group => group.files.length > 0)
 }
 
+/**
+ * 当前组件示例的专属源码：只取 PAGE_SOURCES[page]，
+ * 不含通用框架（kit / data / grid / 共享样式）与页面 HTML 骨架。
+ * 源码查看器弹窗只展示这一份清单；sourceFiles() 仍保留完整清单供构建产物与测试使用。
+ */
+export function exampleFiles(page, lang = 'all') {
+  const files = (PAGE_SOURCES[page] ?? []).map(withLang)
+  return lang === 'all' ? files : files.filter(file => file.lang === lang)
+}
+
+/** 当前组件示例的源码语言数量统计。 */
+export function exampleStats(page) {
+  const stats = { all: 0, javascript: 0, typescript: 0, asset: 0 }
+  for (const file of exampleFiles(page)) { stats.all++; stats[file.lang]++ }
+  return stats
+}
+
+/** 当前组件示例的源码按语言分组（空组不出现）。 */
+export function exampleGroups(page, lang = 'all') {
+  const files = exampleFiles(page, lang)
+  return LANGUAGES
+    .map(meta => ({ ...meta, files: files.filter(file => file.lang === meta.id) }))
+    .filter(group => group.files.length > 0)
+}
+
 const KEYWORDS = new Set([
   'const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'do', 'of', 'in', 'new',
   'class', 'extends', 'export', 'import', 'from', 'default', 'async', 'await', 'try', 'catch', 'finally',
@@ -308,11 +333,12 @@ async function fetchSource(path) {
 
 /**
  * 安装源码查看器。需在 createDemoPage 生成 DOM 之后调用。
- * 源码按 JavaScript / TypeScript 两类分组，顶部可切换语言；样式与资源仅在「全部」视图出现。
+ * 弹窗只展示当前组件示例专属源码（exampleFiles），不含通用框架与页面 HTML 骨架；
+ * 按 JavaScript / TypeScript 两类分组，顶部可切换语言；样式与资源仅在「全部」视图出现。
  */
 export function installSourceViewer({ page, title }) {
-  const files = sourceFiles(page)
-  const stats = sourceStats(page)
+  const files = exampleFiles(page)
+  const stats = exampleStats(page)
   const cache = new Map()
   const FILTERS = [
     { id: 'all', label: '全部', count: stats.all },
@@ -338,7 +364,7 @@ export function installSourceViewer({ page, title }) {
   overlay.innerHTML = `
     <div class="source-panel" role="dialog" aria-modal="true" aria-label="查看源码">
       <div class="source-head">
-        <div class="source-head-title"><strong>查看源码</strong><span class="source-head-sub">${escapeHtml(title)} · ${stats.all} 个文件 · JS ${stats.javascript} / TS ${stats.typescript}</span></div>
+        <div class="source-head-title"><strong>查看源码</strong><span class="source-head-sub">${escapeHtml(title)} · 当前示例 ${stats.all} 个文件 · JS ${stats.javascript} / TS ${stats.typescript}</span></div>
         <div class="source-langs" id="sourceLangs" role="group" aria-label="源码语言筛选">
           ${FILTERS.map(item => `<button class="source-lang ${item.id === 'all' ? 'active' : ''}" data-lang="${item.id}" title="只看 ${item.label} 源码">${item.label}<span>${item.count}</span></button>`).join('')}
         </div>
@@ -373,7 +399,7 @@ export function installSourceViewer({ page, title }) {
 
   /** 按语言分组渲染左侧清单，每个文件带 JS / TS / ·· 角标。 */
   const renderFiles = () => {
-    fileList.innerHTML = sourceGroups(page, lang).map(group => `
+    fileList.innerHTML = exampleGroups(page, lang).map(group => `
       <div class="source-group">
         <div class="source-group-title" title="${escapeHtml(group.note)}">
           <span class="source-group-dot lang-${group.id}"></span>${escapeHtml(group.label)}<span class="source-group-count">${group.files.length}</span>
@@ -498,7 +524,7 @@ export function installSourceViewer({ page, title }) {
 
   return {
     open, close, isOpen, files, stats, setLang,
-    groups: () => sourceGroups(page, lang),
+    groups: () => exampleGroups(page, lang),
     get lang() { return lang },
     get activeFile() { return activeFile().path },
     get activeLang() { return activeFile().lang }

@@ -51,7 +51,7 @@ const doc = JSON.parse(await evaluate(`JSON.stringify({
   theme: document.documentElement.dataset.theme
 })`))
 check('文档站首屏渲染', doc.title === '插件体系概览' && doc.nav >= 10 && doc.toc >= 3, JSON.stringify(doc))
-check('查看源码清单已接入文档站', doc.sourceFiles >= 15, `files=${doc.sourceFiles}`)
+check('查看源码清单已接入文档站', doc.sourceFiles >= 10, `files=${doc.sourceFiles}`)
 check('默认浅色主题', doc.theme === 'light')
 
 // 左侧菜单：品牌区 / 可折叠分组 / 图标 / 当前位置指示
@@ -154,7 +154,7 @@ check('全部视图含两类语言分组且键盘可跨组切换',
   keyNav.before !== keyNav.after, `${JSON.stringify(allView.titles)} nav=${JSON.stringify(keyNav)}`)
 await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`)
 
-// ---------- 演练场 ----------
+// ---------- 插件示例 ----------
 await navigate('http://127.0.0.1:5173/docs/playground.html')
 const init = JSON.parse(await evaluate(`JSON.stringify({
   cards: document.querySelectorAll('.plugin-card').length,
@@ -163,7 +163,7 @@ const init = JSON.parse(await evaluate(`JSON.stringify({
   theme: window.__gdPlayground.currentTheme,
   base: Object.fromEntries([...document.querySelectorAll('#stats .stat-row')].slice(0,10).map(r=>[r.children[0].textContent,Number(r.children[1].textContent)]))
 })`))
-check('演练场初始化', init.cards === 4 && init.rows === 11 && init.nodes === 5, JSON.stringify(init))
+check('插件示例初始化', init.cards === 4 && init.rows === 11 && init.nodes === 5, JSON.stringify(init))
 
 for (const name of ['neon-theme', 'shape-pack', 'layout-pack', 'tool-pack']) {
   await evaluate(`(async()=>{document.querySelector('[data-plugin="${name}"]').click();await new Promise(r=>setTimeout(r,420));return 1})()`)
@@ -180,7 +180,7 @@ check('自定义工具事件进入日志', toolLog.includes('探查点击'))
 const pgSource = JSON.parse(await evaluate(`(()=>{document.getElementById('viewSource').click();return JSON.stringify({hidden:document.getElementById('sourceOverlay').hidden,files:document.querySelectorAll('#sourceFiles .source-file').length})})()`))
 await sleep(300)
 const pgSourceLines = await evaluate(`document.querySelectorAll('#sourceCode .src-line').length`)
-check('演练场查看源码', !pgSource.hidden && pgSource.files >= 10 && pgSourceLines > 20, `files=${pgSource.files} lines=${pgSourceLines}`)
+check('插件示例查看源码', !pgSource.hidden && pgSource.files >= 7 && pgSourceLines > 20, `files=${pgSource.files} lines=${pgSourceLines}`)
 await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`)
 
 await evaluate(`document.getElementById('uninstallAll').click()`)

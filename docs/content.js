@@ -8,7 +8,7 @@ export const GROUPS = [
   { label: '入门', items: ['overview', 'quickstart'] },
   { label: 'API 参考', items: ['api', 'core-api', 'registries'] },
   { label: '插件实战', items: ['authoring', 'cookbook', 'best-practices'] },
-  { label: '演练场', items: ['playground'] }
+  { label: '插件示例', items: ['playground'] }
 ]
 
 export const SECTIONS = [
@@ -100,6 +100,126 @@ const stop = diagram.observeChanges('monitor', change => sync(change))
 const result = diagram.commitFields('api', { cpu: 42 }, base, 'monitor')
 if (!result.ok) console.warn(result.conflicts)
 stop()` },
+      { type: 'h', text: '交互、命令与编辑辅助' },
+      { type: 'table', head: ['API', '签名', '功能'], rows: [
+        ['`registerContextMenu`', '`registerContextMenu(provider): () => void`', '追加右键菜单项并返回取消订阅函数；示例库用它挂「展开 / 收起组合」。'],
+        ['`registerTool` / `setTool`', '`registerTool(tool): () => void` / `setTool(name?)`', '注册自定义交互工具并设为当前工具，不传名字回到默认交互。'],
+        ['`onNodeAction`', '`onNodeAction(listener): () => void`', '订阅复杂内容项（按钮 / 徽章）触发的交互事件。'],
+        ['`alignSelection` / `distributeSelection` / `matchSelectionSize`', '`(mode, options?)`', '多选顶对齐、指定间距分布与统一尺寸等精准排版命令。'],
+        ['`setAlignment` / `alignment`', '`setAlignment(config)` / `get alignment`', '配置吸附基准、辅助线与间距标注。'],
+        ['`transaction` / `beginTransaction` / `batch`', '`transaction(name, fn, record?)` / `batch(fn, options?)`', '把一组修改合并为一次原子事务与一条历史，可指定 source。'],
+        ['`setPermissions` / `setReadOnly` / `lockNode`', '`(value)` / `(readOnly)` / `(id)`', '权限、只读与锁定控制；`hideNode` / `showNode` 控制可见性。'],
+        ['`setConnectionValidator`', '`setConnectionValidator(validate?)`', '注入连线合法性校验器，`resolveLink` / `connect` 共用。']
+      ] },
+      { type: 'code', lang: 'ts', code: `const stop = diagram.registerContextMenu(target => [
+  { label: '对齐顶部', action: () => diagram.alignSelection('top') }
+])
+diagram.transaction('批量排版', () => {
+  diagram.alignSelection('top')
+  diagram.distributeSelection('x', { spacing: 40 })
+})
+diagram.setAlignment({ snap: true, guides: true })
+stop()` },
+      { type: 'h', text: '主题、网格、渲染与路由' },
+      { type: 'table', head: ['API', '签名', '功能'], rows: [
+        ['`setTheme` / `currentTheme`', '`setTheme(name)` / `get currentTheme`', '切换主题并写回 CSS 变量，缺省回退到内置 light。'],
+        ['`setRoute` / `currentRoute`', '`setRoute(name)` / `get currentRoute`', '切换全局连线路由（straight / orthogonal / bezier / avoid / smart）。'],
+        ['`useRenderer`', '`useRenderer(name)`', '切换组合渲染器；`renderers.register()` 定义同名实现。'],
+        ['`setGrid` / `grid`', '`setGrid(config \\| boolean)` / `get grid: ResolvedGrid`', '控制画布背景网格与 LOD 步长，导出时同步生成网格图层。'],
+        ['`setCulling` / `setOverscan` / `setSpatialIndex`', '`(enabled)` / `(pixels)` / `(enabled)`', '视口裁剪、缓冲区与空间索引，用于万节点场景。'],
+        ['`renderStats` / `invalidate` / `flush` / `nextRender`', '`get renderStats` / `invalidate()` / `flush()` / `nextRender()`', '读取绘制统计、标记脏区、立即刷新或等待下一帧。'],
+        ['`setTransitionDuration`', '`setTransitionDuration(ms)`', '设置布局 / 数据变更的过渡动画时长。'],
+        ['`renderers` / `tools`', '`renderers.register(def)` / `tools.register(tool)`', '注册表写入入口，详见「注册表速查」一章。']
+      ] },
+      { type: 'code', lang: 'ts', code: `diagram.setTheme('ocean')
+diagram.setRoute('orthogonal')
+diagram.setGrid({ enabled: true, size: 24 })
+diagram.setCulling(true)
+diagram.setOverscan(200)
+diagram.setTransitionDuration(240)
+console.log(diagram.grid.step, diagram.renderStats.drawnNodes)` },
+      { type: 'h', text: '快照、schema 与导出' },
+      { type: 'table', head: ['API', '签名', '功能'], rows: [
+        ['`save` / `restore` / `hasSavedData`', '`save(key?): DiagramSnapshot` / `restore(key?): boolean`', '把数据 + 视口写入 localStorage 快照并恢复；示例库按页隔离 key。'],
+        ['`toSnapshot` / `toJSON` / `downloadJSON`', '`toSnapshot(name?)` / `toJSON()` / `downloadJSON(filename?)`', '生成快照对象、序列化图数据或下载 JSON。'],
+        ['`toSVG` / `exportPNG` / `exportPDF` / `downloadSVG`', '`(options?)`', '导出静态图；网格开关会一并写入 `data-export-grid` 图层。'],
+        ['`load` / `loadFromURL`', '`load(data)` / `loadFromURL(url, options?): Promise`', '校验后加载数据，失败时保留当前画布；支持 layout / applyView / fit / signal。'],
+        ['`validateDiagram` / `migratePayload` / `previewMigration`', '见 `src/core/schema.ts` 与 `src/core/persistence.ts`', '校验、迁移旧版本载荷，预检返回独立副本而不改当前画布。'],
+        ['`CURRENT_SCHEMA_VERSION`', '`2`', '当前载荷版本号，迁移目标。']
+      ] },
+      { type: 'code', lang: 'ts', code: `await diagram.loadFromURL('/data/testcase-flow.json', { fit: true })
+const snap = diagram.save('my:workflow')
+const svg = diagram.toSVG()
+await diagram.exportPNG()
+const report = previewMigration(oldJsonText)
+if (report.ok) diagram.load(report.data)` },
+      { type: 'h', text: '框架组件与运行时适配' },
+      { type: 'table', head: ['API', '功能'], rows: [
+        ['`defineNodeComponent` / `createVueNode` / `createReactNode`', '把原生 DOM、Vue 或 React 组件挂到节点；框架依赖不进入核心模型。'],
+        ['`autoSizeNodes`', '按组件实测尺寸自动调整节点宽高。'],
+        ['`use` / `unuse`', '安装或卸载实例级插件（区别于全局 `installPlugin()`）。'],
+        ['`context` / `on` / `once` / `watch`', '实例上下文、事件订阅与响应式字段监听。'],
+        ['`store` / `viewModel` / `applyPatch`', '图数据存储、视图模型与增量补丁写入。'],
+        ['`beginTransaction` / `nextRender`', '配合运行时 API 做批量更新与渲染帧等待。']
+      ] },
+      { type: 'code', lang: 'ts', code: `const Card = defineNodeComponent({
+  mount(el, node) { el.textContent = node.text },
+  unmount(el) { el.replaceChildren() }
+})
+diagram.addNode({ id: 'c1', x: 40, y: 40, text: 'Vue 卡片', component: Card })
+diagram.autoSizeNodes()` },
+      { type: 'h', text: '示例库功能点 ↔ 组件示例' },
+      { type: 'p', text: '下面把[示例库首页](../index.html)的 **16 个功能点**逐一列出：每个功能点标注对应的关键 API，并配一段可直接套用的组件示例代码，点「打开组件示例」即可看到完整可交互页面。' },
+      { type: 'examples', items: [
+        { tag: 'v2.0 RC', title: '服务监控与编排', href: '../pages/production.html', desc: '查看实时拓扑，模拟字段冲突与旧图迁移。', apis: '`observeChanges` · `commitFields` · `previewMigration`', code: `const base = diagram.store.revision.value
+diagram.observeChanges('monitor', change => render(change))
+diagram.commitFields('svc-a', { cpu: 42 }, base, 'monitor')` },
+        { tag: 'v1.9', title: '嵌套容器', href: '../pages/containers.html', desc: '体验自动换行、成员排序与高度联动。', apis: '`setContainerLayout` · `reorderContainer` · `autoSizeNodes`', code: `diagram.setContainerLayout('rack', { direction: 'row', wrap: true })
+diagram.reorderContainer('rack', ['b', 'a'])
+diagram.autoSizeNodes()` },
+        { tag: 'v1.8', title: '智能连线与端口', href: '../pages/routing.html', desc: '调整端口和折点，观察路径如何绕开障碍。', apis: '`setRoute` · `connect` · `editLinkPath`', code: `diagram.setRoute('smart')
+diagram.connect({ id: 'l1', from: 'a', to: 'b', arrow: 'end' })
+diagram.editLinkPath('l1', 'simplify')` },
+        { tag: 'v1.7', title: '精准排版', href: '../pages/editing.html', desc: '用辅助线对齐多个节点，统一尺寸和间距。', apis: '`setAlignment` · `alignSelection` · `distributeSelection`', code: `diagram.setAlignment({ snap: true, guides: true })
+diagram.alignSelection('top')
+diagram.distributeSelection('x', { spacing: 40 })` },
+        { tag: 'v1.6', title: '万节点与组件测量', href: '../pages/scale.html', desc: '对比视口裁剪、分级缩放和自动测量。', apis: '`setCulling` · `setOverscan` · `setSpatialIndex` · `renderStats`', code: `diagram.setCulling(true)
+diagram.setOverscan(200)
+diagram.setSpatialIndex(true)
+console.log(diagram.renderStats.drawnNodes)` },
+        { tag: 'v1.5', title: '混合组件节点', href: '../pages/components.html', desc: '在同一画布编辑原生、Vue 和 React 节点。', apis: '`defineNodeComponent` · `createVueNode` · `createReactNode`', code: `const Card = defineNodeComponent({ mount: (el, n) => { el.textContent = n.text } })
+diagram.addNode({ id: 'c1', x: 40, y: 40, text: '组件卡片', component: Card })
+diagram.autoSizeNodes()` },
+        { tag: 'v1.4', title: '服务监控与编辑', href: '../pages/business.html', desc: '模拟服务告警，观察数据与连线实时更新。', apis: '`transaction` · `onNodeAction` · `updateNode`', code: `diagram.transaction('告警', () => {
+  diagram.updateNode('svc-a', { fill: '#dc2626' })
+})
+diagram.onNodeAction(e => console.log(e.nodeId))` },
+        { tag: 'v1.3', title: '响应式双画布', href: '../pages/runtime.html', desc: '在两张画布间同步数据，体验事务回滚。', apis: '`watch` · `batch` · `applyPatch` · `use`', code: `const stop = diagram.watch(() => diagram.data.nodes.length, n => sync(n))
+diagram.batch(() => diagram.addNode({ id: 'x', x: 40, y: 40, text: 'X' }), { source: 'runtime' })
+stop()` },
+        { tag: '编辑', title: '连接与变换', href: '../pages/editor.html', desc: '拖动端口建连，编辑折点、旋转或缩放节点。', apis: '`connect` · `resolveLink` · `setConnectionValidator`', code: `diagram.setConnectionValidator((from, to) => from !== to)
+diagram.connect({ id: 'l1', from: 'a', to: 'b', arrow: 'end' })
+diagram.getLinkRoute('l1')` },
+        { tag: '布局', title: '布局与同心圆', href: '../pages/layouts.html', desc: '切换树形、环形、力导向等布局，试用自定义布局。', apis: '`layout` · `applyLayout` · `layouts.registerAs`', code: `diagram.layout('concentric', { ringBy: 'depth', spacing: 40 })
+diagram.fit()` },
+        { tag: '节点', title: '节点与形状', href: '../pages/nodes.html', desc: '试用图片、图标、文本换行与自定义节点模板。', apis: '`addNodeAnimated` · `removeNodeAnimated` · `nodePresets.create`', code: `diagram.addNodeAnimated({ id: 'n1', x: 40, y: 40, text: '服务', shape: 'round' }, 'pop-in')
+diagram.removeNodeAnimated('n1')` },
+        { tag: '连线', title: '连线与线型', href: '../pages/links.html', desc: '调整路由、箭头、动画与标签位置。', apis: '`updateLink` · `lineStyles.register` · `animations.register`', code: `diagram.updateLink('l1', { lineType: 'double', animation: 'flow', label: 'QPS' })
+diagram.setRoute('bezier')` },
+        { tag: '组合', title: '组合展开 / 收起', href: '../pages/groups.html', desc: '折叠嵌套组合，观察连线重映射与移动约束。', apis: '`setGroupCollapsed` · `toggleGroup` · `layoutGroup`', code: `diagram.setGroupCollapsed('dev', true)
+diagram.toggleGroup('dev')
+diagram.layoutGroup('dev', 'grid')` },
+        { tag: '拖放', title: '拖放编排流程', href: '../pages/dnd.html', desc: '从工具栏拖入节点，自动建连并保存流程。', apis: '`clientToWorld` · `addNodeAnimated` · `addLink`', code: `const p = diagram.clientToWorld(event.clientX, event.clientY)
+diagram.addNodeAnimated({ id: 'drop-1', x: p.x, y: p.y, text: '新节点' })
+diagram.addLink({ id: 'dl', from: 'a', to: 'drop-1', animation: 'flow' })` },
+        { tag: '数据', title: '数据与导出', href: '../pages/data.html', desc: '加载 JSON、恢复快照，导出 SVG、PNG 或 PDF。', apis: '`loadFromURL` · `save` / `restore` · `exportPNG`', code: `await diagram.loadFromURL('/data/testcase-flow.json', { fit: true })
+diagram.save('go-diagram:demo:data')
+await diagram.exportPNG()` },
+        { tag: '性能', title: '500 节点性能', href: '../pages/bench.html', desc: '测量渲染、布局、撤销与拖动性能。', apis: '`batch` · `flush` · `renderStats` · `historyStats`', code: `const t0 = performance.now()
+diagram.batch(() => nodes.forEach(n => diagram.addNode(n)))
+diagram.flush()
+console.log(performance.now() - t0, diagram.renderStats, diagram.historyStats)` }
+      ] },
       { type: 'note', text: 'API 参考以当前源码和类型声明为准。需要框架适配时，使用 `defineNodeComponent`、`createVueNode` 或 `createReactNode`，框架依赖不会进入核心模型。' }
     ]
   },
@@ -151,7 +271,7 @@ stop()` },
         '**内置项受保护**：带 `builtin: true` 的条目 `unregister()` 返回 `false`；同名 `define()` 仍可覆盖默认行为（如替换 `grid` 布局实现）。',
         '**读写分离契约**：`PluginContext.registries` 的静态类型是 `RegistryLike<any>`，只声明 `get/has/list/names/size/unregister`；实际运行时是具体注册表（带 `register()`）。TypeScript 下写入建议直接导入具体单例，或用类型断言。'
       ] },
-      { type: 'note', text: '想快速看到插件效果，直接打开 [插件演练场](playground.html)：4 个示例插件可一键安装 / 卸载，并实时展示注册表数量与画布变化。' }
+      { type: 'note', text: '想快速看到插件效果，直接打开 [插件示例](playground.html)：4 个示例插件可一键安装 / 卸载，并实时展示注册表数量与画布变化。' }
     ]
   },
   {
@@ -190,15 +310,15 @@ diagram.layout('diagonal')        // 按名称解析到插件注册的布局
 // 不再需要时撤销全部注册
 uninstall()` },
       { type: 'note', text: '`installPlugin()` 会对 `dispose()` 做 try/catch 包裹，卸载函数抛错不会影响主流程；但 `install()` 自身的异常不会被吞掉，插件应在内部做好校验。' },
-      { type: 'h', text: '3. 在演示站里试' },
-      { type: 'p', text: '本仓库 `docs/plugins/` 下有 4 个可直接 `import()` 的示例插件，演练场正是用 `installPlugin()` 动态安装它们：' },
+      { type: 'h', text: '3. 在示例库里试' },
+      { type: 'p', text: '本仓库 `docs/plugins/` 下有 4 个可直接 `import()` 的示例插件，插件示例正是用 `installPlugin()` 动态安装它们：' },
       { type: 'code', lang: 'js', code: `const { default: plugin, demo } = await import('/docs/plugins/neon-theme.js')
 const uninstall = installPlugin(plugin)
 demo.apply(diagram)      // 示例插件自带的应用效果（切换主题、动画等）
 // ...
 demo.revert(diagram)
 uninstall()` },
-      { type: 'p', text: '打开 [演练场](playground.html) 可以直接点按钮完成同样的流程，并在右侧实时看到 10 套注册表的条目数变化。' }
+      { type: 'p', text: '打开 [插件示例](playground.html) 可以直接点按钮完成同样的流程，并在右侧实时看到 10 套注册表的条目数变化。' }
     ]
   },
   {
@@ -247,7 +367,7 @@ const stop = diagram.observeChanges('monitor', change => sync(change))` },
       { type: 'p', text: '`previewMigration` 返回独立副本，不改变当前画布。`commitFields` 检测字段版本冲突，过期写入会返回冲突字段并触发 `fields:conflict`。同一来源的变更不会再次通过 `observeChanges` 回传。' },
       { type: 'h', text: 'Plugin' },
       { type: 'table', head: ['字段', '类型', '说明'], rows: [
-        ['`name`', '`string`', '插件唯一名称（必填，用于日志与演练场展示）'],
+        ['`name`', '`string`', '插件唯一名称（必填，用于日志与插件示例展示）'],
         ['`version`', '`string?`', '语义化版本，可选'],
         ['`description`', '`string?`', '插件描述，可选'],
         ['`install`', '`(context: PluginContext) => PluginInstaller`', '安装入口，必填；缺少 `install()` 时 `installPlugin` 抛出 `Invalid plugin: install() is required`']
@@ -301,7 +421,7 @@ const createPlugin = (plugin: Plugin): Plugin => plugin   // 仅做类型收窄�
         ['`layouts`', '`LayoutDefinition`', '`layouts.register(LayoutInput)` / `registerAs(name, fn)`', '6', '`arrange(name)` 未注册时抛可用列表'],
         ['`lineStyles`', '`LineStyleDef`', '`lineStyles.register(LineStyleOptions)`', '11', '`resolve(name)` 回退 `solid`'],
         ['`iconSources`', '`IconProvider`', '`iconSources.register(provider)` / `registerIconfont(config)`', '1（iconify）', '`get()/has()` 落到默认源；`load()` 未注册源抛错'],
-        ['`nodePresets`', '`NodePreset`', '`nodePresets.register(preset)`', '0', '`create()` 未注册抛错；演示站注册 7 种'],
+        ['`nodePresets`', '`NodePreset`', '`nodePresets.register(preset)`', '0', '`create()` 未注册抛错；示例库注册 7 种'],
         ['`themes`', '`Theme`', '`themes.register(ThemeOptions)`', '4', '`active` 回退 `list()[0]`；`setActive` 未注册抛错'],
         ['`routers`', '`RouterDef`', '`routers.register(def)` / `registerAs(name, route)`', '4', '`resolve(name)` 回退 `straight`；`setDefault` 未注册抛错'],
         ['`renderers`', '`RendererDef`', '`renderers.register(def)`', '1（default）', '`use(name)` 未注册抛错；未提供的渲染函数回退内置'],
@@ -411,7 +531,7 @@ uninstall()` },
         '用带前缀的名字（`aurora:*` / `mdi:github` 风格）避免与内置或其它插件冲突。',
         '卸载清单与注册清单保持同源（如上面 `OWN` 数组），避免漏掉导致「幽灵定义」。',
         '插件内不要 `clearCustom()`——那会清掉别的插件的条目；只 `unregister` 自己的名字。',
-        '`install()` 抛错会冒泡到调用方；演练场会捕获并写进事件日志。'
+        '`install()` 抛错会冒泡到调用方；插件示例会捕获并写进事件日志。'
       ] }
     ]
   },
@@ -487,7 +607,7 @@ diagram.setTool('lasso')     // diagram.setTool() 回到默认交互` }
   },
   {
     id: 'best-practices', group: '插件实战', title: '最佳实践与迁移',
-    lead: '从直接调用 register 迁移到插件化，以及卸载、类型、演示站集成的注意事项。',
+    lead: '从直接调用 register 迁移到插件化，以及卸载、类型、示例库集成的注意事项。',
     blocks: [
       { type: 'h', text: '卸载检查清单' },
       { type: 'list', items: [
@@ -515,11 +635,11 @@ export default createPlugin({
 })` },
       { type: 'h', text: '类型说明' },
       { type: 'p', text: '`RegistryMap` 的值是 `RegistryLike<any>`，这是**插件视角的统一契约**，不是各注册表的完整类型。需要 `register()`、`resolve()`、`setActive()`、`use()` 等专有方法时，请从包入口导入具体单例（如 `import { themes, routers } from \'go-diagram\'`）；`src/index.ts` 导出了全部注册表、条目类型与工具函数。' },
-      { type: 'h', text: '与演示站集成' },
+      { type: 'h', text: '与示例库集成' },
       { type: 'list', items: [
         '`demo/kit.js` 的 `createDemoPage()` 返回 `api`，可把 `api.diagram` 传给插件的 `demo.apply()` 做效果演示。',
         '`demo/pages/*.js` 已展示按名称加载布局 / 线型 / 动画 / 图标 / 主题 / 路由；把注册动作替换为 `installPlugin()` 即可得到「插件化」版本。',
-        '`docs/plugins/*.js` 每个模块同时导出默认 `plugin` 与 `demo`（`apply` / `revert`），演练场据此演示安装与卸载。'
+        '`docs/plugins/*.js` 每个模块同时导出默认 `plugin` 与 `demo`（`apply` / `revert`），插件示例据此演示安装与卸载。'
       ] },
       { type: 'h', text: '常见问题' },
       { type: 'table', head: ['现象', '原因与处理'], rows: [
@@ -532,7 +652,7 @@ export default createPlugin({
     ]
   },
   {
-    id: 'playground', group: '演练场', title: '插件演练场', external: 'playground.html',
+    id: 'playground', group: '插件示例', title: '插件示例', external: 'playground.html',
     lead: '动态安装 / 卸载 4 个示例插件，实时查看 10 套注册表数量与画布效果。'
   }
 ]
@@ -543,7 +663,9 @@ export function sectionText(section) {
   for (const block of section.blocks ?? []) {
     if (block.text) parts.push(block.text)
     if (block.code) parts.push(block.code)
-    if (block.items) parts.push(block.items.join(' '))
+    if (block.type === 'examples' && block.items) {
+      parts.push(block.items.map(item => [item.tag, item.title, item.desc, item.apis, item.code].join(' ')).join(' '))
+    } else if (block.items) parts.push(block.items.join(' '))
     if (block.rows) parts.push(block.rows.map(row => row.join(' ')).join(' '))
     if (block.head) parts.push(block.head.join(' '))
     if (block.html) parts.push(block.html.replace(/<[^>]+>/g, ' '))

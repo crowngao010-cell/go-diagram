@@ -1,4 +1,4 @@
-// 演示站共享数据：形状 / 复杂内容 / 图片节点、组合、第三方图标与节点模板
+// 示例库共享数据：形状 / 复杂内容 / 图片节点、组合、第三方图标与节点模板
 import {
   icons, iconSources, registerIconifyJSON, registerSVGIcon, nodePresets, ICONIFY_BROWSE_URL
 } from '../src/index.ts'

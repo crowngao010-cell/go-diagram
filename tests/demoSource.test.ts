@@ -2,11 +2,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import { suite, test, ok, eq } from './harness'
 // 演示层为原生 JS 模块，仅取纯函数与配置，不触发 DOM 相关安装逻辑
 // @ts-ignore - demo 目录不在 tsconfig include 中，由 esbuild 直接打包
-import { sourceFiles, PAGE_SOURCES, LANGUAGES, langOf, langMeta, sourceStats, sourceGroups, highlightLines } from '../demo/source.js'
+import { sourceFiles, exampleFiles, exampleStats, exampleGroups, PAGE_SOURCES, LANGUAGES, langOf, langMeta, sourceStats, sourceGroups, highlightLines } from '../demo/source.js'
 
 const PAGES = ['hub', 'production', 'containers', 'routing', 'editing', 'scale', 'components', 'business', 'runtime', 'editor', 'layouts', 'nodes', 'links', 'groups', 'dnd', 'data', 'bench', 'docs', 'playground']
 
-suite('演示站源码查看器', () => {
+suite('示例库源码查看器', () => {
   test('19 个页面（含首页与文档站）都有专属源码清单', () => {
     for (const page of PAGES) {
       const files = sourceFiles(page)
@@ -105,9 +105,32 @@ suite('演示站源码查看器', () => {
     ok(!highlightLines('override x', 'javascript')[0].includes('tok-keyword">override'), 'JS 模式不应着色 TS 专属关键字')
   })
 
+  test('弹窗只展示当前组件示例专属源码', () => {
+    const common = ['demo/kit.js', 'demo/data.js', 'src/view/grid.ts', 'demo/demo.css']
+    for (const page of PAGES) {
+      const examples = exampleFiles(page)
+      const paths = new Set(examples.map(f => f.path))
+      eq(examples.length, PAGE_SOURCES[page].length, `${page} 示例清单数量`)
+      eq(examples[0].path, PAGE_SOURCES[page][0].path, `${page} 示例清单首项`)
+      for (const path of paths) ok(sourceFiles(page).some(f => f.path === path), `${page}: ${path} 不在完整清单中`)
+      for (const path of common) ok(!paths.has(path), `${page} 示例清单混入通用框架 ${path}`)
+      ok(!paths.has(page === 'hub' ? 'index.html' : `pages/${page}.html`), `${page} 示例清单混入页面 HTML 骨架`)
+      const stats = exampleStats(page)
+      eq(stats.all, examples.length, `${page} 示例统计`)
+      eq(stats.javascript + stats.typescript + stats.asset, stats.all, `${page} 示例分类求和`)
+      eq(exampleGroups(page).reduce((sum, g) => sum + g.files.length, 0), examples.length, `${page} 示例分组覆盖`)
+      for (const id of ['javascript', 'typescript', 'asset']) {
+        eq(exampleFiles(page, id).length, stats[id], `${page} ${id} 示例过滤数量`)
+        ok(exampleFiles(page, id).every(f => f.lang === id), `${page} ${id} 示例过滤结果混入其它语言`)
+      }
+    }
+  })
+
   test('查看器按语言分组渲染并注入独立样式', () => {
     const source = readFileSync('demo/source.js', 'utf8')
-    ok(source.includes('sourceGroups(page, lang)'), '查看器未按语言分组渲染')
+    ok(source.includes('exampleGroups(page, lang)'), '查看器未按语言分组渲染')
+    ok(source.includes('const files = exampleFiles(page)'), '查看器未使用当前示例专属源码')
+    ok(source.includes('当前示例 ${stats.all} 个文件'), '查看器未标注当前示例范围')
     ok(source.includes("id=\"sourceLangs\""), '查看器缺少语言筛选按钮')
     ok(source.includes("link.dataset.sourceViewer"), '查看器未注入 source.css')
     ok(source.includes('highlightLines(source, file.lang)'), '查看器未按文件语言高亮')
@@ -134,6 +157,6 @@ suite('演示站源码查看器', () => {
     const app = readFileSync('docs/app.js', 'utf8')
     const playground = readFileSync('docs/playground.js', 'utf8')
     ok(app.includes("installSourceViewer({ page: 'docs'"), '文档站未安装源码查看器')
-    ok(playground.includes("installSourceViewer({ page: 'playground'"), '演练场未安装源码查看器')
+    ok(playground.includes("installSourceViewer({ page: 'playground'"), '插件示例未安装源码查看器')
   })
 })

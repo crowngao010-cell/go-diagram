@@ -11,7 +11,7 @@ import { nodePresets } from '../src/model/nodePreset'
 import { renderers, tools } from '../src/view/registry'
 import type { DiagramData } from '../src/model/types'
 
-// docs/plugins 是原生 JS 示例插件，与演练场动态 import 的是同一批模块
+// docs/plugins 是原生 JS 示例插件，与插件示例动态 import 的是同一批模块
 // @ts-ignore - JS 模块无声明文件，由 esbuild 直接打包
 import neon, { demo as neonDemo } from '../docs/plugins/neon-theme.js'
 // @ts-ignore
@@ -124,7 +124,7 @@ suite('docs 示例插件', () => {
     eq(route.kind, 'polyline')
     eq(route.points.length, 3)
 
-    // 反向卸载（与演练场一致）
+    // 反向卸载（与插件示例一致）
     ;[...disposers].reverse().forEach(dispose => dispose())
     const back = before()
     for (const name of registryNames()) eq(back[name], base[name], `全部卸载后 ${name} 未回滚`)

@@ -32,6 +32,23 @@ function tableHtml(block) {
   return `<table class="doc-table">${head}${rows}</table>`
 }
 
+/** 功能点 → 组件示例卡片：标题、关键 API、可运行片段与示例页入口。 */
+function examplesHtml(block) {
+  return `<div class="doc-examples">${(block.items ?? []).map(item => {
+    const lines = highlightLines(item.code ?? '')
+    return `<article class="doc-example">
+      <div class="doc-example-head">
+        <span class="doc-example-tag">${esc(item.tag ?? '示例')}</span>
+        <h3>${esc(item.title)}</h3>
+        <a class="doc-example-link" href="${esc(item.href)}">打开组件示例 →</a>
+      </div>
+      <p>${rich(item.desc)}</p>
+      <div class="doc-example-apis"><span>关键 API</span>${rich(item.apis ?? '')}</div>
+      <pre class="doc-example-code"><code>${lines.map(line => `<span class="code-line">${line || ' '}</span>`).join('\n')}</code></pre>
+    </article>`
+  }).join('')}</div>`
+}
+
 function renderBlocks(section) {
   const out = []
   let headingIndex = 0
@@ -42,6 +59,7 @@ function renderBlocks(section) {
     else if (block.type === 'list') out.push(`<ul>${(block.items ?? []).map(item => `<li>${rich(item)}</li>`).join('')}</ul>`)
     else if (block.type === 'code') out.push(codeHtml(block))
     else if (block.type === 'table') out.push(tableHtml(block))
+    else if (block.type === 'examples') out.push(examplesHtml(block))
     else if (block.type === 'note') out.push(`<div class="doc-note ${block.warn ? 'warn' : ''}">${rich(block.text)}</div>`)
     else if (block.type === 'html') out.push(block.html)
   }
@@ -63,7 +81,7 @@ const saveCollapsed = () => {
 }
 
 const NAV_ICONS = {
-  overview: '◎', quickstart: '▹', api: '◆', registries: '◇',
+  overview: '◎', quickstart: '▹', api: '◆', 'core-api': '✦', registries: '◇',
   authoring: '▣', cookbook: '▤', 'best-practices': '▥', playground: '▶'
 }
 
@@ -100,7 +118,7 @@ function renderSidebar(current) {
     <div class="nav-about">
       <div class="nav-about-title">关于</div>
       <a href="https://github.com/crowngao010-cell/go-diagram#readme" class="nav-link external" data-icon="↗">项目 README</a>
-      <a href="../index.html" class="nav-link" data-icon="←">返回演示站</a>
+      <a href="../index.html" class="nav-link" data-icon="←">返回示例库</a>
     </div>`
   el('docSidebar').querySelector('.nav-link.active')?.scrollIntoView({ block: 'nearest' })
 }
@@ -142,7 +160,7 @@ function render(id) {
     <h1>${esc(section.title)}</h1>
     <p class="lead">${esc(section.lead)}</p>
     ${renderBlocks(section)}
-    <p style="margin-top:32px;color:var(--muted);font-size:11px">go-diagram 插件文档 · ${SECTIONS.filter(s => !s.external).length} 章 · 10 套注册表 · <a href="playground.html">打开演练场 →</a></p>
+    <p style="margin-top:32px;color:var(--muted);font-size:11px">go-diagram 插件文档 · ${SECTIONS.filter(s => !s.external).length} 章 · 10 套注册表 · <a href="playground.html">打开插件示例 →</a></p>
   </article>`
   renderToc(section)
   el('docMain').scrollTop = 0
@@ -201,7 +219,7 @@ document.addEventListener('click', event => {
 })
 document.addEventListener('keydown', event => { if (event.key === 'Escape') results.hidden = true })
 
-// ---- 深浅主题（与演示站共享持久化 key） ----
+// ---- 深浅主题（与示例库共享持久化 key） ----
 const applyTheme = (name, persist = true) => {
   document.documentElement.dataset.theme = name === 'light' || name === 'ocean' ? 'light' : 'dark'
   el('themeSelect').value = name
@@ -210,7 +228,7 @@ const applyTheme = (name, persist = true) => {
 try { applyTheme(localStorage.getItem(THEME_KEY) || 'light', false) } catch { applyTheme('light', false) }
 el('themeSelect').addEventListener('change', event => applyTheme(event.target.value))
 
-// ---- 查看源码（复用演示站源码查看器，docs 页面清单） ----
+// ---- 查看源码（复用示例库源码查看器，docs 页面清单） ----
 installSourceViewer({ page: 'docs', title: '插件文档' })
 
 // ---- hash 路由 ----
